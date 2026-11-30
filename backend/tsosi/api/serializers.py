@@ -81,6 +81,7 @@ class EntityDetailsSerializer(BaseEntitySerializer):
             "name",
             "short_name",
             "country",
+            "country_source",
             "identifiers",
             "coordinates",
             "logo",

@@ -152,6 +152,7 @@ def test_edit_entity(registries):
     assert entity.name == "New name"
     assert entity.short_name == "NN"
     assert entity.country == "DE"
+    assert entity.country_source == "tsosi"
     assert entity.date_inception == date(2001, 2, 3)
     assert entity.description == (
         'Hello <a href="https://x.org" rel="noopener noreferrer">x</a>'
@@ -199,6 +200,7 @@ def test_edit_entity(registries):
     assert "country" not in tsosi_id.current_version.value
     assert "open_science_policy_url" not in tsosi_id.current_version.value
     entity.refresh_from_db()
+    assert entity.country_source is None
     assert entity.open_science_policy_url is None
     assert tsosi_id.current_version.value["name"] == "New name"
 

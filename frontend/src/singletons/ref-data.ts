@@ -10,8 +10,6 @@ import {
   type DateWithPrecision,
 } from "@/utils/data-utils"
 
-
-
 type IdentifierRegistry = "ror" | "wikidata" | "_custom" | "tsosi"
 
 interface ApiData {
@@ -81,7 +79,12 @@ export interface Entity extends ApiData {
   is_new?: boolean
 }
 
+// Where an entity's country comes from: a manual edit, ROR, Wikidata or the
+// source data
+export type CountrySource = "tsosi" | "ror" | "wikidata" | "raw"
+
 export interface EntityDetails extends Entity {
+  country_source?: CountrySource | null
   date_inception?: Date
   description?: string
   website?: string
@@ -283,7 +286,9 @@ export async function getEntities(): Promise<DeepReadonly<
   return refData.entities
 }
 
-export function getEntitiesFromTransfers(transfers: Transfer[]): Record<string, Entity[]> {
+export function getEntitiesFromTransfers(
+  transfers: Transfer[],
+): Record<string, Entity[]> {
   const entities: Record<string, Record<string, Entity>> = {
     emitters: {},
     recipients: {},
@@ -291,10 +296,14 @@ export function getEntitiesFromTransfers(transfers: Transfer[]): Record<string, 
   }
   for (const transfer of transfers) {
     if (!entities[transfer.emitter_id]) {
-      entities["emitters"][transfer.emitter_id] = refData.entities[transfer.emitter_id] as Entity
+      entities["emitters"][transfer.emitter_id] = refData.entities[
+        transfer.emitter_id
+      ] as Entity
     }
     if (!entities[transfer.recipient_id]) {
-      entities["recipients"][transfer.recipient_id] = refData.entities[transfer.recipient_id] as Entity
+      entities["recipients"][transfer.recipient_id] = refData.entities[
+        transfer.recipient_id
+      ] as Entity
     }
     for (const agentId of transfer.agent_ids) {
       if (!entities[agentId]) {
@@ -420,7 +429,11 @@ function processTransferEntities<T extends Transfer>(
     transfer.sources = transfer.source_ids.map(getEntity)
   }
   initDateWithPrecision(transfer.date_clc)
-  if (entity && entity.children && entity.children.some((c: string) => c == transfer.emitter_id)) {
+  if (
+    entity &&
+    entity.children &&
+    entity.children.some((c: string) => c == transfer.emitter_id)
+  ) {
     transfer.emitter = {
       ...transfer.emitter,
       is_child_transfer: true,
@@ -436,9 +449,9 @@ function processTransferEntities<T extends Transfer>(
  * @returns
  */
 export async function getTransfers(
-  entity: EntityDetails
+  entity: EntityDetails,
 ): Promise<Transfer[] | null> {
-  const queryParams = new URLSearchParams({entity_id: entity.id})
+  const queryParams = new URLSearchParams({ entity_id: entity.id })
   const result = await get("transfers/all/", true, queryParams)
   if (result.error || !result.data) {
     return null
@@ -580,7 +593,6 @@ export async function queryPaginatedApiUrl<T extends ApiData>(
   }
   return result.data as ApiPaginatedData<T>
 }
-
 
 /**
  * Get the supports table of an organization, for its members and the TSOSI
