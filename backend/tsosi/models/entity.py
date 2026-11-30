@@ -106,6 +106,7 @@ class Entity(TimestampedModel):
         null=True,
         validators=[MinLengthValidator(2), MaxLengthValidator(2)],
     )
+    country_source = models.CharField(max_length=16, null=True)
     website = models.URLField(max_length=256, null=True)
     date_inception = models.DateField(null=True)
     ror_types = models.JSONField(null=True)

@@ -142,12 +142,16 @@ function loadChips() {
       icon: ["fas", "location-dot"],
       label: countryName,
     }
-    const legalEntityDesc =
-      props.entity.is_recipient &&
-      (wikidataIdentifier.value ||
-        props.entity.infrastructure?.legal_entity_wikidata_id)
-        ? `The legal entity is located in ${getCountryLabel(props.entity.country)}, see<a href=\"https://www.wikidata.org/wiki/${wikidataIdentifier.value || props.entity.infrastructure?.legal_entity_wikidata_id}\" rel=\"noopener noreferrer\" target=\"_blank\" class=\"wikidata-inline-link\">wikidata</a>`
-        : null
+    let legalEntityDesc: string | null = null
+    if (props.entity.is_recipient) {
+      legalEntityDesc = "Country where the legal entity is registered"
+      if (
+        props.entity.country_source == "wikidata" &&
+        wikidataIdentifier.value
+      ) {
+        legalEntityDesc += `, see <a href="${getWikidataUrl(wikidataIdentifier.value)}" rel="noopener noreferrer" target="_blank" class="wikidata-inline-link">wikidata</a>`
+      }
+    }
     if (legalEntityDesc) {
       countryChip.info = legalEntityDesc
     }

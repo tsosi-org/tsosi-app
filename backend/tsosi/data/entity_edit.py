@@ -181,6 +181,8 @@ def apply_entity_edit(
                 "new": json_value(value),
             }
             setattr(entity, field, value)
+    if "country" in changes:
+        entity.country_source = "tsosi" if entity.country else None
     if "wikipedia_url" in changes:
         # The extract of the new page will be fetched by the wiki data update
         entity.wikipedia_extract = None

@@ -307,6 +307,7 @@ def entities_with_identifier_data() -> pd.DataFrame:
             # Values to be clc
             "name",
             "country",
+            "country_source",
             "website",
             "wikipedia_url",
             "logo_url",
@@ -501,13 +502,32 @@ def update_entity_from_pid_records() -> TaskResult:
         cols.append(f_clc)
         cols.append(f_diff)
 
-    # Select entities with new data to be updated
-    entities["diff"] = entities[[f"{f}_diff" for f in clc_field_priority]].any(
-        axis=1
+    # The source of the country: the prefix of the first column with a value
+    country_cols = [
+        (prefix, f"{prefix}_country")
+        for prefix in clc_field_priority["country"]
+        if f"{prefix}_country" in entities.columns
+    ]
+    entities["country_source_clc"] = None
+    for prefix, col in reversed(country_cols):
+        entities.loc[entities[col].notna(), "country_source_clc"] = prefix
+    entities["country_source_diff"] = ~entities["country_source"].eq(
+        entities["country_source_clc"]
+    ) & (
+        entities["country_source"].notna()
+        | entities["country_source_clc"].notna()
     )
+    cols.extend(["country_source_clc", "country_source_diff"])
+
+    # Select entities with new data to be updated
+    diff_cols = [f"{f}_diff" for f in clc_field_priority]
+    entities["diff"] = entities[[*diff_cols, "country_source_diff"]].any(axis=1)
     entities_to_update = entities[entities["diff"]][cols].copy()
     entities_to_update.rename(
-        columns={f"{f}_clc": f for f in clc_field_priority}, inplace=True
+        columns={
+            f"{f}_clc": f for f in [*clc_field_priority, "country_source"]
+        },
+        inplace=True,
     )
     # Side effects
     # date_logo_fetched must be set to null when the logo_url changes
@@ -527,7 +547,12 @@ def update_entity_from_pid_records() -> TaskResult:
     entities_to_update["date_last_updated"] = timezone.now()
     entities_to_update.rename(columns={"types": "ror_types"}, inplace=True)
     clc_field_priority["ror_types"] = clc_field_priority.pop("types")
-    cols = ["id", *clc_field_priority.keys(), "date_last_updated"]
+    cols = [
+        "id",
+        *clc_field_priority.keys(),
+        "country_source",
+        "date_last_updated",
+    ]
 
     bulk_update_from_df(Entity, entities_to_update, cols)
 
