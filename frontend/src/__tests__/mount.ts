@@ -17,6 +17,7 @@ function testRouter(): Router {
     routes: [
       { path: "/", name: "home", component: Page },
       { path: "/entities/:id", name: "entity", component: Page },
+      { path: "/transfers/:id", name: "transfer", component: Page },
       { path: "/hub/:entityId", name: "hub-home", component: Page },
       { path: "/hub/:entityId/submit", name: "hub-submit", component: Page },
       { path: "/:path(.*)*", name: "other", component: Page },
