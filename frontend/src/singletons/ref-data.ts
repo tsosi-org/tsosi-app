@@ -417,7 +417,7 @@ function processTransferEntities<T extends Transfer>(
   transfer.recipient = getEntity(transfer.recipient_id)
   transfer.agents = transfer.agent_ids.map(getEntity)
   if (transfer.source_ids) {
-    transfer.sources = transfer.source_ids.map((id) => refData.entities[id])
+    transfer.sources = transfer.source_ids.map(getEntity)
   }
   initDateWithPrecision(transfer.date_clc)
   if (entity && entity.children && entity.children.some((c: string) => c == transfer.emitter_id)) {
@@ -450,6 +450,31 @@ export async function getTransfers(
   return data
 }
 
+/**
+ * Fetch the transfer's entities missing from the reference data, e.g. when
+ * the browser serves a response of `entities/all/` cached before they were
+ * added. Those the API doesn't return are left out.
+ */
+async function missingEntities(
+  transfer: Transfer,
+): Promise<Record<string, Entity>> {
+  const ids = new Set([
+    transfer.emitter_id,
+    transfer.recipient_id,
+    ...transfer.agent_ids,
+    ...(transfer.source_ids ?? []),
+  ])
+  const missing = [...ids].filter((id) => !refData.entities[id])
+  const details = await Promise.all(missing.map(getEntityDetails))
+  const entities: Record<string, Entity> = {}
+  missing.forEach((id, i) => {
+    if (details[i]) {
+      entities[id] = details[i] as unknown as Entity
+    }
+  })
+  return entities
+}
+
 export async function getTransferDetails(
   transferId: string,
 ): Promise<TransferDetails | null> {
@@ -459,7 +484,7 @@ export async function getTransferDetails(
     return null
   }
   const transfer = result.data as TransferDetails
-  processTransferEntities(transfer)
+  processTransferEntities(transfer, undefined, await missingEntities(transfer))
   for (const f of [
     "date_agreement",
     "date_payment_recipient",

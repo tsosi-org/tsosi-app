@@ -32,17 +32,23 @@ onBeforeMount(async () => {
   }
   transfer.value = result
 
+  const recipient = transfer.value.recipient as Entity | undefined
   breadcrumb.value = [
     {
       label: "Home",
       route: "/",
       icon: ["fas", "house"],
     },
-    {
-      label: transfer.value.recipient!.name,
-      route: getEntityUrl(transfer.value.recipient! as Entity),
-      icon: ["fas", "building-columns"],
-    },
+    // Missing if the API didn't return it
+    ...(recipient
+      ? [
+          {
+            label: recipient.name,
+            route: getEntityUrl(recipient),
+            icon: ["fas", "building-columns"],
+          } as BreadcrumbItem,
+        ]
+      : []),
     {
       label: transfer.value.id,
       route: route.path,
