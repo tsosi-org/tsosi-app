@@ -251,6 +251,8 @@ function hubColumns(): TableColumnProps[] {
   // the selected one, as on the public page
   const amount = columns.find((c) => c.id == "amount")!
   Object.assign(amount, {
+    // With its decimals, unlike the public pages
+    type: "decimal",
     labelGetter: (row: SupportRow) => shownAmount(row).amount,
     labelSuffix: (row: SupportRow) => {
       const { currency } = shownAmount(row)
