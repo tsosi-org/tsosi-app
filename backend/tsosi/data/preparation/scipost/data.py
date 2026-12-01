@@ -10,6 +10,7 @@ from django.core.exceptions import ImproperlyConfigured
 from tsosi.app_settings import app_settings
 
 from .entity_mapping import AGENT_MAPPING, ENTITY_MAPPING
+from .payment_splits import apply_payment_splits
 
 logger = logging.getLogger(__name__)
 
@@ -471,6 +472,7 @@ def prepare_data(
         columns=["subsidy_amount", "subsidy_status", "status", "has_payment"],
         inplace=True,
     )
+    filtered = apply_payment_splits(filtered)
 
     # Merge custom mapping
     filtered["emitter_wikidata_id"] = None
