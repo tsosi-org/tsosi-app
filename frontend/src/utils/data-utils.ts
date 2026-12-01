@@ -10,6 +10,7 @@ export type DataType =
   | "dateWithPrecision"
   | "string"
   | "number"
+  | "decimal"
   | "pageLink"
   | "pageLinks"
   | "entityLink"
@@ -132,11 +133,16 @@ export function formatValue(
       return formatDateWithPrecisionObj(value as DateWithPrecision) || ""
     case "date":
       return formatDateWithPrecision(value as string | Date, "day") || ""
+    // Without decimals on the public pages, with them in the Hub
     case "number":
+    case "decimal":
       if (target == "csv") {
         return value.toString()
       }
-      return (value as number).toLocaleString("fr-FR")
+      return (value as number).toLocaleString(
+        "fr-FR",
+        type == "number" ? { maximumFractionDigits: 0 } : undefined,
+      )
     case "country":
       return getCountryLabel(value)
     default:
