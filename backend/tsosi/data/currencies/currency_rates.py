@@ -381,15 +381,8 @@ def update_currency_rates():
         return
 
     # Get the time period for which we need to fetch the rates.
-    date_fields = [
-        "date_invoice",
-        "date_payment_recipient",
-        "date_payment_emitter",
-        "date_start",
-        "date_end",
-    ]
     t_extremas: DateExtremas = date_extremas_from_queryset(
-        Transfer.objects.filter(amount__isnull=False), date_fields
+        Transfer.objects.filter(amount__isnull=False), ["date_clc"]
     )[0]["_extremas"]
     if t_extremas.min is None:
         logger.info("No transfers to fetch currency rates for.")
