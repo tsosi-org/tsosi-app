@@ -82,7 +82,9 @@ class AppSettings:
         }
         ```
         """
-        val = self._setting("SCIPOST_AUTH", mandatory=True)
+        val = self._setting("SCIPOST_AUTH")
+        if val is None:
+            return None
         if not isinstance(val, dict):
             raise ImproperlyConfigured(
                 f"Wrong data type for setting `SCIPOST_AUTH`: {val}"
@@ -129,7 +131,7 @@ class AppSettings:
         "Issues: read and write" on the newsletter and LinkedIn repositories.
         """
         val = self._setting("NEWS_BOARD")
-        if val is None:
+        if not val:
             return None
         if not isinstance(val, dict):
             raise ImproperlyConfigured(
