@@ -562,8 +562,9 @@ def test_refresh_news_board_failure_keeps_news(fake_github, mocker):
 
 
 @pytest.mark.django_db
-def test_refresh_news_not_configured(settings, mocker):
-    settings.TSOSI_NEWS_BOARD = None
+@pytest.mark.parametrize("board", [None, {}])
+def test_refresh_news_not_configured(settings, mocker, board):
+    settings.TSOSI_NEWS_BOARD = board
     fetch_blog = mocker.patch.object(news, "fetch_blog")
     refresh_newsletters = mocker.patch.object(news, "refresh_newsletters")
     post = mocker.patch.object(news.requests, "post")
