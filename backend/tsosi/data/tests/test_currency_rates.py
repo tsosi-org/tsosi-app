@@ -1,7 +1,9 @@
 import logging
+from datetime import date
 
 import pytest
 
+from tsosi.data.currencies import currency_rates
 from tsosi.data.currencies.currency_rates import compute_transfer_amounts
 from tsosi.models import Currency, CurrencyRate
 
@@ -63,3 +65,31 @@ def test_huge_amounts_not_computed(db, rates, caplog):
     assert huge.amounts_clc is None
     assert "Amounts too large in IDR" in caplog.text
     assert str(large.id) in caplog.text
+
+
+@pytest.mark.django_db
+def test_rates_fetched_for_date_clc_only(db, monkeypatch):
+    """
+    The rates are fetched over the transfers' `date_clc` years, not their
+    other dates (here a mistyped contract end in 1930).
+    """
+    Currency.objects.create(id="EUR")
+    TransferFactory.create(
+        amount=900,
+        currency_id="EUR",
+        date_clc=DATE_2024,
+        date_start={"value": "2024-01-01", "precision": "day"},
+        date_end={"value": "1930-02-28", "precision": "day"},
+    )
+    calls = []
+    monkeypatch.setattr(
+        currency_rates,
+        "update_currency_rate",
+        lambda currency, target, current: calls.append((currency, target)),
+    )
+    currency_rates.update_currency_rates()
+    assert len(calls) == 1
+    currency, target = calls[0]
+    assert currency == "EUR"
+    assert target.min == date(2024, 1, 1)
+    assert target.max == date(2025, 1, 1)
