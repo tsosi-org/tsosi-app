@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Button from "primevue/button"
 import InputText from "primevue/inputtext"
-import { onMounted, ref } from "vue"
+import { computed, onMounted, ref } from "vue"
 import { RouterLink, useRoute, useRouter } from "vue-router"
 
 import Message from "@/components/atoms/MessageAtom.vue"
@@ -23,7 +23,7 @@ const email = ref("")
 const sending = ref(false)
 const sentTo = ref<string | null>(null)
 const error = ref<string | null>(null)
-const withToken = ref(hasLoginToken())
+const withToken = computed(hasLoginToken)
 const loggingIn = ref(false)
 
 // The Hub page asked before the login, with its query (see `hubGuard`)
@@ -61,7 +61,8 @@ async function logInWithLink() {
   if (ok) {
     router.replace(nextRoute())
   } else {
-    withToken.value = false
+    // Back to the form
+    sentTo.value = null
     error.value =
       "This login link is invalid or expired. Ask for a new one below."
   }

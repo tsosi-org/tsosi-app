@@ -119,6 +119,23 @@ describe("a shared Hub link opened logged out", () => {
     },
   )
 
+  it("logs in with the e-mail's link opened in the tab that asked for it", async () => {
+    const login = await mountLogin("/hub/login?next=/hub")
+    await login.find("input").setValue(MEMBER.email)
+    await login.find("form").trigger("submit")
+    await flushPromises()
+    expect(login.text()).toContain("we sent a login link")
+
+    // Only the hash differs: the page isn't reloaded
+    await router.push(emailLink("/hub"))
+    await flushPromises()
+    expect(login.text()).not.toContain("we sent a login link")
+    findButton(login.element, "Log in")!.click()
+    await afterNavigation(() =>
+      expect(router.currentRoute.value.fullPath).toBe("/hub/T123456"),
+    )
+  })
+
   it.each([
     "https://evil.org/hub",
     "//evil.org/hub",
