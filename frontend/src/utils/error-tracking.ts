@@ -31,6 +31,9 @@ export function initErrorTracking(app: App): void {
         // Errors of browser extensions and other scripts than the app's
         allowUrls: [window.location.origin],
         beforeSend: (event) => {
+          if (isFromHeadlessRuntime(event)) {
+            return null
+          }
           if (event.request?.url) {
             event.request.url = scrubUrl(event.request.url)
           }
@@ -53,6 +56,19 @@ export function initErrorTracking(app: App): void {
     .catch(() => {
       // Monitoring must never break the app
     })
+}
+
+
+export function isFromHeadlessRuntime(event: {
+  exception?: {
+    values?: Array<{ stacktrace?: { frames?: Array<{ filename?: string }> } }>
+  }
+}): boolean {
+  return (event.exception?.values ?? []).some((exception) =>
+    (exception.stacktrace?.frames ?? []).some((frame) =>
+      frame.filename?.startsWith("ext:"),
+    ),
+  )
 }
 
 /**

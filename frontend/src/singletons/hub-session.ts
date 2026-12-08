@@ -5,7 +5,7 @@
  * frontend. Write requests send the CSRF token of the `csrftoken` cookie.
  * The login token is sent by e-mail in a link like `/hub/login#token=<token>`.
  */
-import { reactive, readonly } from "vue"
+import { reactive, readonly, ref } from "vue"
 import type { RouteLocationNormalized } from "vue-router"
 
 import { apiRequest, type ApiRequestResult } from "@/services/api"
@@ -34,8 +34,9 @@ const state = reactive<{ member: Member | null; loaded: boolean }>({
   member: null,
   loaded: false,
 })
-// The login token extracted from the URL, waiting for the member to log in
-let loginToken: string | null = null
+// The login token extracted from the URL, waiting for the member to log in.
+// Reactive: the link can be opened on the login page itself, without a reload.
+const loginToken = ref<string | null>(null)
 
 export const session = readonly(state)
 
@@ -108,12 +109,13 @@ export async function requestLoginLink(
  * Return whether the login succeeded.
  */
 export async function logIn(): Promise<boolean> {
-  if (!loginToken) {
+  const token = loginToken.value
+  if (!token) {
     return false
   }
   await loadSession()
-  const result = await hubRequest("login", "POST", { token: loginToken })
-  loginToken = null
+  const result = await hubRequest("login", "POST", { token })
+  loginToken.value = null
   if (result.error) {
     return false
   }
@@ -168,7 +170,7 @@ export function mayHaveSession(): boolean {
 }
 
 export function hasLoginToken(): boolean {
-  return loginToken !== null
+  return loginToken.value !== null
 }
 
 /**
@@ -180,7 +182,8 @@ export function extractLoginToken(to: RouteLocationNormalized) {
   if (to.name != "hub-login" || !to.hash.startsWith(HASH_PREFIX)) {
     return true
   }
-  loginToken = decodeURIComponent(to.hash.slice(HASH_PREFIX.length)) || null
+  loginToken.value =
+    decodeURIComponent(to.hash.slice(HASH_PREFIX.length)) || null
   return { path: to.path, query: to.query, hash: "", replace: true }
 }
 

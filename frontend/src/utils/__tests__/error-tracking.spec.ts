@@ -4,7 +4,11 @@ import { createApp } from "vue"
 const init = vi.fn()
 vi.mock("@/utils/error-tracking-sdk", () => ({ init }))
 
-import { initErrorTracking, scrubUrl } from "@/utils/error-tracking"
+import {
+  initErrorTracking,
+  isFromHeadlessRuntime,
+  scrubUrl,
+} from "@/utils/error-tracking"
 
 describe("initErrorTracking", () => {
   afterEach(() => {
@@ -59,5 +63,30 @@ describe("initErrorTracking", () => {
     )
     expect(scrubUrl("/x?a=1&token=t&b=2")).toBe("/x?a=1&token=[Filtered]&b=2")
     expect(scrubUrl("/explore?mytoken=1")).toBe("/explore?mytoken=1")
+  })
+})
+
+describe("isFromHeadlessRuntime", () => {
+  const event = (...filenames: string[]) => ({
+    exception: {
+      values: [
+        { stacktrace: { frames: filenames.map((filename) => ({ filename })) } },
+      ],
+    },
+  })
+
+  it("spots the errors thrown on Deno", () => {
+    expect(
+      isFromHeadlessRuntime(
+        event("ext:core/01_core.js", "https://tsosi.org/assets/vendors.js"),
+      ),
+    ).toBe(true)
+  })
+
+  it("keeps the browsers' errors", () => {
+    expect(
+      isFromHeadlessRuntime(event("https://tsosi.org/assets/vendors.js")),
+    ).toBe(false)
+    expect(isFromHeadlessRuntime({})).toBe(false)
   })
 })
