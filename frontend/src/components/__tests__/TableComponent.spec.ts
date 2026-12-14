@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { defineComponent, h, ref, type Component } from "vue"
 
 import { date } from "@/__tests__/hub-fixtures"
-import { mountComponent } from "@/__tests__/mount"
+import { findButton, mountComponent } from "@/__tests__/mount"
 import Table, { type TableColumnProps } from "@/components/TableComponent.vue"
 import { transferDetailsButton } from "@/utils/transfer-table"
 
@@ -75,6 +75,40 @@ function names(): string[] {
 }
 
 describe("TableComponent", () => {
+  it("links to the API next to the export, when given its URL", async () => {
+    const url = "https://tsosi.org/api/transfers/?entity_id=a"
+    await mountTable(() => ({ data: ROWS, apiUrl: url }))
+    const link = document.querySelector<HTMLAnchorElement>(
+      `.table-export a[href="${url}"]`,
+    )!
+    expect(link.textContent).toContain("View in API")
+    expect(link.target).toBe("_blank")
+  })
+
+  it("has a menu at its top right to export the data or open the API", async () => {
+    const url = "https://tsosi.org/api/transfers/?entity_id=a"
+    await mountTable(() => ({ data: ROWS, apiUrl: url }))
+    const lastHeader = root().querySelector("thead tr")!.lastElementChild!
+    findButton(lastHeader, "Table options")!.click()
+    await flushPromises()
+    const items = [...document.querySelectorAll(".p-menu-item")]
+    expect(items.map((item) => item.textContent!.trim())).toEqual([
+      "Export as CSV",
+      "View in API",
+    ])
+    const link = items[1].querySelector("a")!
+    expect(link.getAttribute("href")).toBe(url)
+    expect(link.target).toBe("_blank")
+  })
+
+  it("has no API link without its URL", async () => {
+    await mountTable(() => ({ data: ROWS }))
+    const exports = document.querySelector(".table-export")!
+    expect(exports.textContent).toContain("Export CSV")
+    expect(exports.textContent).not.toContain("API")
+    expect(findButton(root(), "Table options")).toBeUndefined()
+  })
+
   it("shows the frozen rows first, whatever the sort", async () => {
     await mountTable(() => ({
       data: ROWS,

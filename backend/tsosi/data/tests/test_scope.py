@@ -39,6 +39,37 @@ def test_public_transfers(transfers):
 
 
 @pytest.mark.django_db
+def test_entity_transfers_pages():
+    """The pages hold each transfer of the entity once, the latest first."""
+    recipient = EntityFactory.create(scope=ENTITY_SCOPE_IN)
+    dates = ["2023-01-01"] * 12 + [None] + ["2024-01-01"] * 12
+    transfers = [
+        TransferFactory.create(
+            recipient=recipient,
+            date_clc=date and {"value": date, "precision": "day"},
+        )
+        for date in dates
+    ]
+    TransferFactory.create(
+        recipient=EntityFactory.create(scope=ENTITY_SCOPE_IN)
+    )
+
+    client = APIClient()
+    url = f"/api/transfers/?entity_id={recipient.id}"
+    results = []
+    while url:
+        data = client.get(url).json()
+        results += data["results"]
+        url = data["next"]
+
+    expected = sorted(transfers, key=lambda t: str(t.id))
+    expected.sort(
+        key=lambda t: t.date_clc["value"] if t.date_clc else "", reverse=True
+    )
+    assert [t["id"] for t in results] == [str(t.id) for t in expected]
+
+
+@pytest.mark.django_db
 def test_public_entities(transfers):
     update_entity_roles_clc()
     public = transfers[ENTITY_SCOPE_IN]
@@ -52,6 +83,23 @@ def test_public_entities(transfers):
         for entity in [transfer.emitter, transfer.recipient]:
             url = f"/api/entities/{entity.id}/"
             assert client.get(url).status_code == 404
+
+
+@pytest.mark.django_db
+def test_entities_pages():
+    """The pages hold each entity once, even with the same name."""
+    entities = EntityFactory.create_batch(25, is_partner=True)
+    Entity.objects.update(name="Same name")
+
+    client = APIClient()
+    url = "/api/entities/"
+    results = []
+    while url:
+        data = client.get(url).json()
+        results += data["results"]
+        url = data["next"]
+
+    assert [e["id"] for e in results] == sorted(str(e.id) for e in entities)
 
 
 @pytest.mark.django_db

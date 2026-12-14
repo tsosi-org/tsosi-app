@@ -3,7 +3,7 @@ from urllib.parse import urlparse
 
 from django import forms
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet
 from django.http import Http404, HttpResponseRedirect
 from django.urls import resolve as django_resolve
 from django.urls import reverse as django_reverse
@@ -78,6 +78,7 @@ class EntityViewSet(viewsets.ReadOnlyModelViewSet, AllActionViewSet):
         Entity.objects.public()
         .prefetch_related("identifiers")
         .select_related("infrastructure_details")
+        .order_by("name", "id")
     )
     serializer_class = EntitySerializer
     filter_backends = [SearchFilter]
@@ -235,6 +236,7 @@ class TransferViewSet(viewsets.ReadOnlyModelViewSet, AllActionViewSet):
         .filter(is_future=False)
         .select_related("emitter", "recipient")
         .prefetch_related("agents")
+        .order_by(F("date_clc").desc(nulls_last=True), "id")
     )
     serializer_class = TransferSerializer
     filter_backends = [filters.DjangoFilterBackend]

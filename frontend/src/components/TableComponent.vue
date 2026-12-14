@@ -26,6 +26,9 @@ import CustomButton, {
 import Country from "@/components/atoms/CountryAtom.vue"
 import EntityLinkDataAtom from "@/components/atoms/EntityLinkDataAtom.vue"
 import ExternalLinkAtom from "@/components/atoms/ExternalLinkAtom.vue"
+import MenuButtonAtom, {
+  type MenuItem,
+} from "@/components/atoms/MenuButtonAtom.vue"
 import CurrencySelector from "@/components/CurrencySelector.vue"
 import {
   exportCSV,
@@ -128,6 +131,9 @@ export interface TableProps {
   buttons?: Array<ButtonProps>
   disableExport?: boolean
   exportTitle?: string
+  // The same data in the API, linked next to the export button at the bottom
+  // of the table (without `header`), and in a menu at its top right
+  apiUrl?: string
   hideCount?: boolean
   // Rows without the buttons, e.g. not saved yet
   hideButtons?: (item: Record<string, any>) => boolean
@@ -448,6 +454,29 @@ function download() {
     props.exportTitle || "TSOSI_export",
   )
 }
+
+// The menu at the top right of the table, in the header of the last column
+const hasExportMenu = computed(
+  () => !!props.apiUrl && !props.disableExport && !props.header,
+)
+const exportMenuButton: ButtonProps = {
+  id: `table-menu-button-${props.id}`,
+  type: "action",
+  icon: ["fas", "ellipsis"],
+}
+const exportMenuItems = computed<MenuItem[]>(() => [
+  {
+    label: "Export as CSV",
+    icon: ["fas", "download"],
+    command: download,
+  },
+  {
+    label: "View in API",
+    icon: ["fas", "code"],
+    url: props.apiUrl,
+    target: "_blank",
+  },
+])
 
 /**
  * Toggle the button menu element when there are multiple buttons per row.
@@ -903,7 +932,7 @@ function isColumnFiltered(column: TableColumnProps): boolean {
     </Column>
 
     <Column
-      v-if="props.buttons || slots.actions"
+      v-if="props.buttons || slots.actions || hasExportMenu"
       :style="
         props.fixedLayout?.actionsWidth
           ? `width: ${props.fixedLayout.actionsWidth}`
@@ -913,6 +942,13 @@ function isColumnFiltered(column: TableColumnProps): boolean {
       <template #header>
         <div class="row-buttons header-buttons">
           <slot name="actionsHeader" />
+          <MenuButtonAtom
+            v-if="hasExportMenu"
+            :id="`table-menu-${props.id}`"
+            :button="exportMenuButton"
+            :items="exportMenuItems"
+            ariaLabel="Table options"
+          />
         </div>
       </template>
       <template #body="{ data }">
@@ -971,6 +1007,19 @@ function isColumnFiltered(column: TableColumnProps): boolean {
         :icon="['fas', 'download']"
         @click="download"
       />
+      <Button
+        v-if="props.apiUrl"
+        as="a"
+        class="api-link"
+        label="View in API"
+        :href="props.apiUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <template #icon>
+          <font-awesome-icon :icon="['fas', 'code']" />
+        </template>
+      </Button>
     </div>
     <div>
       <span>
@@ -1007,6 +1056,13 @@ function isColumnFiltered(column: TableColumnProps): boolean {
 .table-header__actions {
   display: flex;
   gap: 0.5em;
+}
+
+/* Looks like the export button, whatever the styles of links */
+.api-link {
+  color: var(--p-button-primary-color);
+  line-height: normal;
+  text-decoration: none;
 }
 
 .table-filter.active {
