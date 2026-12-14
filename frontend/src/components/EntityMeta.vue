@@ -20,7 +20,11 @@ import { useEntityEdit } from "@/composables/useEntityEdit"
 import { isDesktop } from "@/composables/useMediaQuery"
 import { session } from "@/singletons/hub-session"
 import { getCountries, type EntityDetails } from "@/singletons/ref-data"
-import { formatDateWithPrecision, getCountryLabel } from "@/utils/data-utils"
+import {
+  formatDateWithPrecision,
+  getCountryLabel,
+  getEntityTypeLabel,
+} from "@/utils/data-utils"
 import { getRorUrl, getWikidataUrl } from "@/utils/url-utils"
 
 const props = defineProps<{
@@ -136,6 +140,7 @@ const hasButtons = computed(() => {
 
 function loadChips() {
   headerChips.value = []
+
   if (props.entity.country) {
     const countryName = getCountryLabel(props.entity.country)
     const countryChip: ChipConfig = {
@@ -163,6 +168,11 @@ function loadChips() {
       icon: ["fas", "calendar"],
       label: `Since ${props.entity.date_inception.getUTCFullYear()}`,
     })
+  }
+
+  const typeLabel = getEntityTypeLabel(props.entity.type)
+  if (typeLabel) {
+    headerChips.value.push({ icon: ["fas", "tag"], label: typeLabel })
   }
 }
 
