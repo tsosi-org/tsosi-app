@@ -39,6 +39,7 @@ class InfrastructureDetailsSerializer(serializers.ModelSerializer):
 
 class BaseEntitySerializer(serializers.ModelSerializer):
     identifiers = IdentifierSerializer(many=True)
+    type = serializers.CharField(source="tsosi_type", read_only=True)
 
 
 class EntitySerializer(BaseEntitySerializer):
@@ -64,7 +65,7 @@ class EntitySerializer(BaseEntitySerializer):
             "is_scoss",
             "is_posi",
             "is_barcelona",
-            "ror_types",
+            "type",
         ]
 
 
@@ -101,7 +102,7 @@ class EntityDetailsSerializer(BaseEntitySerializer):
             "open_science_policy_url",
             "infrastructure",
             "date_data_update",
-            "ror_types",
+            "type",
             "children",
         ]
 

@@ -59,6 +59,7 @@ export interface Entity extends ApiData {
   id: string
   name: string
   short_name?: string
+  type?: string | null
   country?: string
   identifiers: Identifier[]
   coordinates?: string

@@ -55,6 +55,24 @@ def test_public_entities(transfers):
 
 
 @pytest.mark.django_db
+def test_entity_type(transfers):
+    """The API shows the TSOSI type of the entities, not their ROR types."""
+    update_entity_roles_clc()
+    entity = transfers[ENTITY_SCOPE_IN].recipient
+    Entity.objects.filter(pk=entity.pk).update(
+        tsosi_type="infrastructure", ror_types=["nonprofit"]
+    )
+
+    client = APIClient()
+    results = client.get("/api/entities/").json()["results"]
+    listed = next(e for e in results if e["id"] == str(entity.id))
+    detailed = client.get(f"/api/entities/{entity.id}/").json()
+    for data in [listed, detailed]:
+        assert data["type"] == "infrastructure"
+        assert "ror_types" not in data
+
+
+@pytest.mark.django_db
 def test_analytics_of_public_transfers(transfers):
     compute_analytics()
     recipient_ids = set(Analytic.objects.values_list("recipient_id", flat=True))

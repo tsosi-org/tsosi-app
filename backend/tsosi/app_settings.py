@@ -162,6 +162,14 @@ class AppSettings:
         }
 
     @property
+    def GRIST_API_KEY(self) -> str | None:
+        """
+        Key of a Grist account that can read the document where the entity
+        types are reviewed (see the `fill_tsosi_types` command).
+        """
+        return self._setting("GRIST_API_KEY")
+
+    @property
     def IDENTIFIER_FETCH_RETRY(self) -> int:
         """
         The maximum number of attempts for fetching an individual identifier
