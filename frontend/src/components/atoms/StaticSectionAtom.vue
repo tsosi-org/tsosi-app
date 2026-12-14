@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue"
+import CopyLinkAtom from "@/components/atoms/CopyLinkAtom.vue"
 
 interface StaticSectionProps {
   id?: string
@@ -10,15 +10,7 @@ interface StaticSectionProps {
   content?: string
 }
 
-const copied = ref(false)
 const props = defineProps<StaticSectionProps>()
-
-function copyFragmentLink() {
-  const baseHref = window.location.href.split("#")[0]
-  navigator.clipboard.writeText(`${baseHref}#${props.id}`)
-  copied.value = true
-  setTimeout(() => (copied.value = false), 2000)
-}
 </script>
 
 <template>
@@ -35,39 +27,12 @@ function copyFragmentLink() {
           <template v-if="!$slots.title">
             {{ props.title.split(" ").slice(-1)[0] }}
           </template>
-          <a
-            v-if="props.id && !props.noLink"
-            :href="`#${props.id}`"
-            @click="copyFragmentLink"
-            class="section-link"
-          >
-            <font-awesome-icon :icon="['fas', 'link']" />
-          </a>
-        </span>
-        <span v-if="copied" class="copy-indicator" style="margin-left: 2px">
-          Copied
-          <font-awesome-icon
-            :icon="['fas', 'check']"
-            style="margin-left: 5px"
-          />
+          <CopyLinkAtom v-if="props.id && !props.noLink" :id="props.id" />
         </span>
       </h2>
       <h1 v-else class="section-title">
         <slot name="title">{{ props.title }}</slot>
-        <a
-          v-if="props.id && !props.noLink"
-          :href="`#${props.id}`"
-          @click="copyFragmentLink"
-        >
-          <font-awesome-icon :icon="['fas', 'link']" />
-        </a>
-        <span v-if="copied" class="copy-indicator">
-          Copied
-          <font-awesome-icon
-            :icon="['fas', 'check']"
-            style="margin-left: 5px"
-          />
-        </span>
+        <CopyLinkAtom v-if="props.id && !props.noLink" :id="props.id" />
       </h1>
     </div>
 
@@ -87,22 +52,6 @@ function copyFragmentLink() {
     border-bottom-right-radius: 0;
     padding-left: 5px;
   }
-}
-
-.section-link {
-  margin: 0 0.5em;
-  font-size: var(--text-xs);
-  color: var(--p-neutral-500);
-
-  &:hover,
-  &:focus {
-    color: var(--color-heading);
-  }
-}
-
-.copy-indicator {
-  font-size: var(--text-sm);
-  color: var(--p-neutral-500);
 }
 
 .static-section .static-section h2 {

@@ -64,8 +64,8 @@ export function isFromHeadlessRuntime(event: {
     values?: Array<{ stacktrace?: { frames?: Array<{ filename?: string }> } }>
   }
 }): boolean {
-  return (event.exception?.values ?? []).some((exception) =>
-    (exception.stacktrace?.frames ?? []).some((frame) =>
+  return !!event.exception?.values?.some((exception) =>
+    exception.stacktrace?.frames?.some((frame) =>
       frame.filename?.startsWith("ext:"),
     ),
   )
