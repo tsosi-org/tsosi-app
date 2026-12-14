@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { defineComponent, h, ref, type Component } from "vue"
 
 import { date } from "@/__tests__/hub-fixtures"
-import { mountComponent } from "@/__tests__/mount"
+import { findButton, mountComponent } from "@/__tests__/mount"
 import Table, { type TableColumnProps } from "@/components/TableComponent.vue"
 import { transferDetailsButton } from "@/utils/transfer-table"
 
@@ -75,6 +75,39 @@ function names(): string[] {
 }
 
 describe("TableComponent", () => {
+  it("has a menu at its top right to export the data or open the API", async () => {
+    const url = "https://tsosi.org/api/transfers/?entity_id=a"
+    await mountTable(() => ({ data: ROWS, apiUrl: url }))
+    const lastHeader = root().querySelector("thead tr")!.lastElementChild!
+    findButton(lastHeader, "Export data")!.click()
+    await flushPromises()
+    const items = [...document.querySelectorAll(".p-menu-item")]
+    expect(items.map((item) => item.textContent!.trim())).toEqual([
+      "Export as CSV",
+      "View in API",
+      "Shared under a CC-BY-SA license",
+    ])
+    const link = items[1].querySelector("a")!
+    expect(link.getAttribute("href")).toBe(url)
+    expect(link.target).toBe("_blank")
+  })
+
+  it("has no API link in its menu without its URL", async () => {
+    await mountTable(() => ({ data: ROWS }))
+    findButton(root(), "Export data")!.click()
+    await flushPromises()
+    const items = [...document.querySelectorAll(".p-menu-item")]
+    expect(items.map((item) => item.textContent!.trim())).toEqual([
+      "Export as CSV",
+      "Shared under a CC-BY-SA license",
+    ])
+  })
+
+  it("has no export menu when the export is disabled", async () => {
+    await mountTable(() => ({ data: ROWS, disableExport: true }))
+    expect(findButton(root(), "Export data")).toBeUndefined()
+  })
+
   it("shows the frozen rows first, whatever the sort", async () => {
     await mountTable(() => ({
       data: ROWS,

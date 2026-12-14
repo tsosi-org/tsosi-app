@@ -31,6 +31,8 @@ export interface MenuButtonAtomProps {
   button: ButtonProps
   id: string
   items: MenuItem[]
+  // The button's accessible name, when it has no label
+  ariaLabel?: string
 }
 
 const props = defineProps<MenuButtonAtomProps>()
@@ -47,6 +49,7 @@ function toggleMenu(event: Event) {
     v-bind="props.button"
     @click="toggleMenu"
     aria-haspopup="true"
+    :aria-label="props.ariaLabel ?? props.button.label"
     :aria-controls="props.id"
   />
   <!-- @vue-expect-error The icon property is not used but manually handled -->

@@ -5,6 +5,23 @@ interface JsonResult {
 }
 
 /**
+ * The absolute URL of a TSOSI API route, for a link to it.
+ */
+export function apiUrl(
+  route: string,
+  queryParams: Record<string, string> = {},
+): string {
+  let baseUrl = import.meta.env.VITE_API_ROOT
+  if (!baseUrl) {
+    throw Error("MISSING env variable `VITE_API_ROOT`")
+  }
+  baseUrl += baseUrl.endsWith("/") ? "" : "/"
+  const url = new URL(baseUrl + route.replace(/^\//, ""), window.location.href)
+  url.search = new URLSearchParams(queryParams).toString()
+  return url.toString()
+}
+
+/**
  * Fetches the TSOSI JSON resource at the given route.
  *
  * @param route         The URL route

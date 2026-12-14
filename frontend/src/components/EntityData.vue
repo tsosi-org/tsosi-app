@@ -3,6 +3,7 @@ import { computed, ref } from "vue"
 
 import type { ButtonProps } from "@/components/atoms/ButtonAtom.vue"
 import Table from "@/components/TableComponent.vue"
+import { apiUrl } from "@/services/api"
 import { type EntityDetails, type Transfer } from "@/singletons/ref-data"
 import {
   hiddenTransferColumns,
@@ -49,6 +50,10 @@ const tableProps = computed(() => {
     rowUniqueId: "id",
     buttons: buttons,
     exportTitle: exportString,
+    apiUrl: apiUrl("transfers/", {
+      entity_id: props.entity.id,
+      format: "json",
+    }),
     urlState: true,
   }
 })

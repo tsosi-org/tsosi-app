@@ -66,6 +66,8 @@ export default defineConfig({
     proxy: {
       "/api": { target: "http://127.0.0.1:8000", changeOrigin: false },
       "/media": { target: "http://127.0.0.1:8000", changeOrigin: false },
+      // The styles of the API's browsable pages (not `/static_data`)
+      "/static/": { target: "http://127.0.0.1:8000", changeOrigin: false },
     },
   },
   build: {
