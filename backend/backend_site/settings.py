@@ -46,6 +46,8 @@ TSOSI_OPTIONAL_SETTINGS = [
     "TSOSI_SCIPOST_AUTH",
     # Only used to refresh the news of the home page
     "TSOSI_NEWS_BOARD",
+    # Only used by the `fill_tsosi_types` management command
+    "TSOSI_GRIST_API_KEY",
     # Only used by the `ingest_all` management command
     "TSOSI_TO_INGEST_DIR",
     # Only used by background tasks & Celery

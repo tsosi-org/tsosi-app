@@ -18,6 +18,7 @@ DATABASES = {
 SECRET_KEY = "{REPLACE}"
 DEBUG = False
 # This needs to be sync with nginx config, usually /tsosi_media
+# TSOSI_GRIST_API_KEY = "{REPLACE}"
 MEDIA_ROOT = "{REPLACE}"
 MEDIA_URL = "media/"
 STATIC_URL = "static/"
@@ -67,6 +68,7 @@ TSOSI_TRIGGER_JOBS = True
 #     "installation_id": "",
 #     "private_key": "",
 # }
+# TSOSI_GRIST_API_KEY = "{REPLACE}"
 TSOSI_NEWSLETTER_SYMPA_OWNER = {"email": "{REPLACE}", "password": "{REPLACE}"}
 
 TSOSI_TEAM_EMAILS = ["{REPLACE}"]
