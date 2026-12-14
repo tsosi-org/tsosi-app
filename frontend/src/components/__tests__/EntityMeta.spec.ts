@@ -89,6 +89,22 @@ describe("EntityMeta", () => {
     expect(hasInput("Icon")).toBe(true)
   })
 
+  it("shows the type of the entity, unless it is other or missing", async () => {
+    await logIn(null)
+    await mountMeta({ entity: { ...ORG, type: "lib_consort" } })
+    expect(wrapper!.find(".entity-header").text()).toContain(
+      "Library consortium",
+    )
+    const chips = wrapper!.findAll(".p-chip").length
+    unmount()
+
+    for (const type of ["other", null]) {
+      await mountMeta({ entity: { ...ORG, type } })
+      expect(wrapper!.findAll(".p-chip")).toHaveLength(chips - 1)
+      unmount()
+    }
+  })
+
   it("shows the open science policy of an institution", async () => {
     await logIn(MEMBER)
     await mountMeta({ entity: { ...ORG, open_science_policy_url: POLICY_URL } })

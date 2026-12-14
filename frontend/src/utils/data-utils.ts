@@ -96,6 +96,18 @@ export function getCountryIcon(countryCode: string): string {
   return getStaticDataUrl(iconPath)
 }
 
+const ENTITY_TYPE_LABELS: Record<string, string> = {
+  infrastructure: "Infrastructure",
+  lib_consort: "Library consortium",
+  funder: "Funder",
+  company: "Company",
+  rpo: "Research performing organization",
+}
+
+export function getEntityTypeLabel(type?: string | null): string | null {
+  return ENTITY_TYPE_LABELS[type ?? ""] ?? null
+}
+
 export function getCountryLabel(countryCode: string): string {
   return getCountry(countryCode).name
 }
