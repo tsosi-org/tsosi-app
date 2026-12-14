@@ -487,7 +487,7 @@ const tableProps = computed(() => ({
   defaultSort,
   rowUniqueId: "id",
   urlState: true,
-  exportTitle: `TSOSI_Hub_${props.organization.name.replace(/\s+/g, "_")}`,
+  disableExport: true,
   ...rowCallbacks,
   expandedRowId: panelOpen.value ? editing.value!.rowId : null,
   fixedLayout,
