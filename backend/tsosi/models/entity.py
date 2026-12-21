@@ -122,8 +122,6 @@ class Entity(TimestampedModel):
     wikipedia_extract = models.TextField(null=True)
     date_wikipedia_fetched = models.DateTimeField(null=True)
 
-    # The institution's open science policy page. A manual input, from the
-    # entity's profile edit.
     open_science_policy_url = models.URLField(max_length=512, null=True)
 
     is_partner = models.BooleanField(default=False)

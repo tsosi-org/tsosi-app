@@ -9,7 +9,7 @@ import EntityMeta from "@/components/EntityMeta.vue"
 import { loadSession, type Member } from "@/singletons/hub-session"
 import type { EntityDetails } from "@/singletons/ref-data"
 
-const POLICY_URL = "https://uni.edu/open-science-policy"
+const POLICY_URL = "https://uni.edu/supporting-open-science"
 
 // Missing from jsdom: used by the description's auto-resized textarea
 globalThis.ResizeObserver ??= class {
@@ -89,20 +89,20 @@ describe("EntityMeta", () => {
     expect(hasInput("Icon")).toBe(true)
   })
 
-  it("shows the open science policy of an institution", async () => {
+  it("shows the support policy of an institution", async () => {
     await logIn(MEMBER)
     await mountMeta({ entity: { ...ORG, open_science_policy_url: POLICY_URL } })
     const link = wrapper!
       .findAll("a")
-      .find((a) => a.text() == "Open science policy")
+      .find((a) => a.text() == "Read about their support policy")
     expect(link?.attributes("href")).toBe(POLICY_URL)
     unmount()
 
     await mountMeta({ entity: ORG })
-    expect(wrapper!.text()).not.toContain("Open science policy")
+    expect(wrapper!.text()).not.toContain("Read about their support policy")
   })
 
-  it("edits the open science policy of an institution only", async () => {
+  it("edits the support policy of a supporter only", async () => {
     await logIn(MEMBER)
     await mountMeta({
       entity: { ...ORG, open_science_policy_url: POLICY_URL },
@@ -110,7 +110,7 @@ describe("EntityMeta", () => {
     })
     await startEditing()
     const input = wrapper!.find<HTMLInputElement>(
-      'input[aria-label="Open science policy URL"]',
+      'input[aria-label="Support policy page URL"]',
     )
     expect(input.element.value).toBe(POLICY_URL)
     expect(buttonNames(wrapper!.element)).toContain("Save")
@@ -119,11 +119,21 @@ describe("EntityMeta", () => {
     await logIn({ ...MEMBER, is_staff: true, organization: null })
     await mountMeta({ entity: INFRASTRUCTURE, editable: true })
     await startEditing()
-    expect(hasInput("Open science policy URL")).toBe(false)
+    expect(hasInput("Support policy page URL")).toBe(false)
+    expect(hasInput("Support page URL")).toBe(true)
+    unmount()
+
+    // An infrastructure that also supports others has both
+    await mountMeta({
+      entity: { ...INFRASTRUCTURE, is_emitter: true },
+      editable: true,
+    })
+    await startEditing()
+    expect(hasInput("Support policy page URL")).toBe(true)
     expect(hasInput("Support page URL")).toBe(true)
   })
 
-  it("sends the open science policy with the edits", async () => {
+  it("sends the support policy with the edits", async () => {
     await logIn(MEMBER)
     await mountMeta({ entity: ORG, editable: true })
     await startEditing()
@@ -131,7 +141,7 @@ describe("EntityMeta", () => {
       [`entities/${ORG.id}/edit/`]: { body: ORG },
     })
     await wrapper!
-      .find('input[aria-label="Open science policy URL"]')
+      .find('input[aria-label="Support policy page URL"]')
       .setValue(POLICY_URL)
     findButton(wrapper!.element, "Save")!.click()
     await flushPromises()

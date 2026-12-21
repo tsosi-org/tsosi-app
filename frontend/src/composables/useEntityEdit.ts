@@ -112,6 +112,9 @@ export function useEntityEdit(entity: () => EntityDetails) {
   const showInfrastructure = computed(
     () => entity().infrastructure != null || entity().is_recipient,
   )
+  const showSupportPolicy = computed(
+    () => entity().is_emitter || !showInfrastructure.value,
+  )
 
   function getIdentifier(registry: string): string {
     return entity().identifiers.find((i) => i.registry == registry)?.value ?? ""
@@ -204,8 +207,7 @@ export function useEntityEdit(entity: () => EntityDetails) {
           : {}),
       },
     }
-    if (!showInfrastructure.value) {
-      // Institutions only: their open science policy
+    if (showSupportPolicy.value) {
       data.open_science_policy_url = form.open_science_policy_url || null
     }
     if (showInfrastructure.value) {
@@ -253,6 +255,7 @@ export function useEntityEdit(entity: () => EntityDetails) {
     saving,
     globalError,
     showInfrastructure,
+    showSupportPolicy,
     reset,
     setLogo,
     setIcon,
