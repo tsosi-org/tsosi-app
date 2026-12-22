@@ -376,6 +376,49 @@ shuffleArray(partners)
         </p>
       </StaticSectionAtom>
 
+      <StaticSectionAtom
+        id="organization-types"
+        title="What do the types of organizations mean?"
+      >
+        <p>
+          Each organization in TSOSI has a single type, which describes what it
+          mainly is:
+        </p>
+        <ul>
+          <li>
+            <b>Research performing organization</b>: universities, research
+            institutes and other organizations that carry out research.
+          </li>
+          <li>
+            <b>Funder</b>: organizations whose main activity is to fund
+            research.
+          </li>
+          <li>
+            <b>Library consortium</b>: association of libraries that coordinate
+            resources and negotiate collectively.
+          </li>
+          <li>
+            <b>Infrastructure</b>: organizations that run open science
+            infrastructure, such as services, platforms, databases, registries,
+            software or standards used by the research community.
+          </li>
+          <li>
+            <b>Company</b>: for-profit companies, including commercial
+            publishers.
+          </li>
+          <li><b>Other</b>: everything else.</li>
+        </ul>
+        <p>
+          Types are assigned semi-automatically based on open data (TSOSI, ROR,
+          Wikidata and OpenAlex) and curated byt the TSOSI team. The method is
+          explained in
+          <RouterLink to="/pages/blog/2026-12-15-entity-types/"
+            >this blog post</RouterLink
+          >. If the type of your organization looks wrong, please
+          <a @click="openContactModal">contact us</a>.
+        </p>
+      </StaticSectionAtom>
+
       <!-- ENRICHMENT BY THE USER -->
       <StaticSectionAtom
         id="add-logo"

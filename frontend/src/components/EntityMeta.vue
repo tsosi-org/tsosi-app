@@ -172,7 +172,11 @@ function loadChips() {
 
   const typeLabel = getEntityTypeLabel(props.entity.type)
   if (typeLabel) {
-    headerChips.value.push({ icon: ["fas", "tag"], label: typeLabel })
+    headerChips.value.push({
+      icon: ["fas", "tag"],
+      label: typeLabel,
+      info: "Type of organization, see the <a href='/pages/faq#organization-types'>FAQ</a>",
+    })
   }
 }
 

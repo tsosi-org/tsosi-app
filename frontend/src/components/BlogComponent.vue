@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { nextTick, onMounted, ref, watch } from "vue"
+
 import PostMeta from "@/components/atoms/PostMetaAtom.vue"
 import { type Navigation } from "@/views/BlogView.vue"
 
@@ -16,6 +18,35 @@ interface Props extends Post {
   fullPage?: boolean
 }
 const props = defineProps<Props>()
+
+const content = ref<HTMLElement>()
+
+/**
+ * Scripts inserted with v-html are never run by the browser: replace each
+ * one with a new script element so that posts can embed interactive charts.
+ * A relative `src` is resolved against the post folder.
+ */
+function runScripts() {
+  if (!content.value) {
+    return
+  }
+  const base = `${window.location.origin}/pages/blog/${props.id}/`
+  for (const old of content.value.querySelectorAll("script")) {
+    const script = document.createElement("script")
+    for (const attr of old.attributes) {
+      script.setAttribute(attr.name, attr.value)
+    }
+    const src = old.getAttribute("src")
+    if (src) {
+      script.src = new URL(src, base).href
+    }
+    script.text = old.text
+    old.replaceWith(script)
+  }
+}
+
+onMounted(runScripts)
+watch(() => props.htmlContent, () => nextTick(runScripts))
 </script>
 
 <template>
@@ -37,7 +68,7 @@ const props = defineProps<Props>()
   <article class="post post-detail" v-else>
     <h2 class="post-title">{{ props.title }}</h2>
     <PostMeta class="post-meta" :date="props.date" :readingTime="props.readingTime" :author="props.author"></PostMeta>
-    <div class="post-content" v-html="props.htmlContent"></div>
+    <div class="post-content" ref="content" v-html="props.htmlContent"></div>
     <div class="last-modified">
       Last updated on {{ props.date.toISOString().split('T')[0] }}
     </div>
