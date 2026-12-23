@@ -1,475 +1,577 @@
 <script lang="ts" setup>
-import DataView from "primevue/dataview"
-import Divider from "primevue/divider"
+import Checkbox from "primevue/checkbox"
+import IconField from "primevue/iconfield"
+import InputIcon from "primevue/inputicon"
+import InputText from "primevue/inputtext"
 import MultiSelect from "primevue/multiselect"
-import SelectButton from "primevue/selectbutton"
-import ToggleButton from "primevue/togglebutton"
-import {
-  computed,
-  onMounted,
-  ref,
-  watch,
-  type DeepReadonly,
-  type Ref,
-} from "vue"
+import Paginator from "primevue/paginator"
+import { computed, onMounted, ref, watch, type DeepReadonly } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import LoaderAtom from "@/components/atoms/LoaderAtom.vue"
 import TsosiIconAtom from "@/components/atoms/TsosiIconAtom.vue"
-import EntityCard from "@/components/EntityCard.vue"
-import { getCountries, getEntities, type Entity } from "@/singletons/ref-data"
+import ExploreCard from "@/components/explore/ExploreCard.vue"
+import { getCountries, getEntities, type Country } from "@/singletons/ref-data"
+import { getCountryIcon } from "@/utils/data-utils"
+import {
+  buildExploreData,
+  filterInfrastructures,
+  filtersFromQuery,
+  filtersToQuery,
+  filterSupporters,
+  NO_FILTERS,
+  supporterFacets,
+  SUPPORTER_TYPES,
+  type ExploreData,
+  type ExploreFilters,
+  type ExploreView,
+} from "@/utils/explore"
 
-const rowsPerPage = 60
+/** Supporters per page */
+const PAGE_SIZE = 70
+
 const route = useRoute()
 const router = useRouter()
 
-type FilterValue = {
-  name: string
-  code: string
-}
-
-const allEntities: Ref<DeepReadonly<Entity[]>> = ref([])
-const roleOptions: Ref<FilterValue[]> = ref([
-  { name: "Open infrastructures", code: "recipient" },
-  { name: "Supporters", code: "emitter" },
-])
-const selectedRole: Ref<string> = ref("recipient")
-const countryOptions: Ref<FilterValue[]> = ref([])
-const selectedCountries: Ref<FilterValue[]> = ref([])
-const isPartner = ref(false)
-const isSCOSS = ref(false)
-const isPOSI = ref(false)
-const isBarcelona = ref(false)
-const currentPage = ref(1)
-const isSyncingFromRoute = ref(false)
+const data = ref<ExploreData | null>(null)
+const countries = ref<DeepReadonly<Record<string, Country>>>({})
+const loading = ref(true)
+const failed = ref(false)
+/** Index of the first supporter of the page */
+const first = ref(0)
+/** On small screens, the filters are folded. */
+const facetsOpen = ref(false)
 
 onMounted(async () => {
-  const loadedEntities = (await getEntities()) || {}
-  allEntities.value = Object.values(loadedEntities)
-  const countries = (await getCountries()) || {}
-  countryOptions.value = [
-    ...new Set(Object.values(loadedEntities).map((entity) => entity.country)),
-  ]
-    .filter((country) => country != undefined)
-    .map((country) => {
-      return {
-        name: countries[country]?.name,
-        code: countries[country]?.code.toUpperCase(),
-      }
-    })
-    .sort((a, b) => a.name.localeCompare(b.name))
-  applyQueryToFilters()
+  const [entities, countryData] = await Promise.all([
+    getEntities(),
+    getCountries(),
+  ])
+  loading.value = false
+  if (!entities) {
+    failed.value = true
+    return
+  }
+  data.value = buildExploreData(entities)
+  countries.value = countryData ?? {}
 })
 
-watch(
-  () => route.query,
-  () => {
-    applyQueryToFilters()
-  },
-)
+/** The filters live in the URL query. */
+const filters = computed(() => filtersFromQuery(route.query))
+const isSupporters = computed(() => filters.value.view == "supporters")
 
+function setFilters(changes: Partial<ExploreFilters>) {
+  void router.replace({
+    query: filtersToQuery({ ...filters.value, ...changes }, route.query),
+    hash: route.hash,
+  })
+}
+
+function filterModel<K extends keyof ExploreFilters>(key: K) {
+  return computed({
+    get: () => filters.value[key],
+    set: (value: ExploreFilters[K]) => setFilters({ [key]: value }),
+  })
+}
+
+const provider = filterModel("provider")
+const barcelona = filterModel("barcelona")
+const scoss = filterModel("scoss")
+const posi = filterModel("posi")
+const selectedCountries = filterModel("countries")
+const types = filterModel("types")
+
+function setView(view: ExploreView) {
+  // The labels are kept, the search is not
+  setFilters({ view, search: "" })
+}
+
+// The search box writes to the URL once typing pauses
+const searchInput = ref(filters.value.search)
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch(searchInput, (value) => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => setFilters({ search: value.trim() }), 250)
+})
 watch(
-  [selectedRole, selectedCountries, isPartner, isSCOSS, isPOSI, isBarcelona],
-  () => {
-    currentPage.value = 1
-    if (isSyncingFromRoute.value) {
-      return
+  () => filters.value.search,
+  (value) => {
+    if (value != searchInput.value.trim()) {
+      clearTimeout(searchTimer)
+      searchInput.value = value
     }
-    syncFiltersToQuery()
   },
-  { deep: true },
 )
 
-function normalizeQueryValue(value: unknown): string {
-  if (typeof value === "string") {
-    return value
+watch(
+  () => JSON.stringify(filters.value),
+  () => {
+    first.value = 0
+  },
+)
+
+const infrastructures = computed(() =>
+  data.value
+    ? filterInfrastructures(data.value.infrastructures, filters.value)
+    : [],
+)
+const supporters = computed(() =>
+  data.value ? filterSupporters(data.value.supporters, filters.value) : [],
+)
+const results = computed(() =>
+  isSupporters.value ? supporters.value : infrastructures.value,
+)
+const facets = computed(() =>
+  supporterFacets(data.value?.supporters ?? [], filters.value),
+)
+
+const totals = computed(() => {
+  const supporters = data.value?.supporters ?? []
+  return {
+    infrastructures: data.value?.infrastructures.length ?? 0,
+    supporters: supporters.length,
+    countries: new Set(supporters.map((e) => e.country).filter(Boolean)).size,
   }
-  if (Array.isArray(value)) {
-    return typeof value[0] === "string" ? value[0] : ""
-  }
-  return ""
-}
-
-function parseCsvQuery(value: unknown): string[] {
-  const normalized = normalizeQueryValue(value)
-  if (!normalized) {
-    return []
-  }
-  return normalized
-    .split(",")
-    .map((v) => v.trim())
-    .filter(Boolean)
-}
-
-function parseBooleanQuery(value: unknown): boolean {
-  const normalized = normalizeQueryValue(value).toLowerCase()
-  return normalized === "1" || normalized === "true"
-}
-
-function applyQueryToFilters() {
-  isSyncingFromRoute.value = true
-
-  const roleCode = route.query?.role || "recipient"
-  selectedRole.value = roleCode === "emitter" ? "emitter" : "recipient"
-
-  const countryCodes = new Set(
-    parseCsvQuery(route.query.countries).map((code) => code.toUpperCase()),
-  )
-  selectedCountries.value = countryOptions.value.filter((country) =>
-    countryCodes.has(country.code.toUpperCase()),
-  )
-
-  isPartner.value = parseBooleanQuery(route.query.provider)
-  isSCOSS.value = parseBooleanQuery(route.query.scoss)
-  isPOSI.value = parseBooleanQuery(route.query.posi)
-  isBarcelona.value = parseBooleanQuery(route.query.barcelona)
-
-  isSyncingFromRoute.value = false
-}
-
-function syncFiltersToQuery() {
-  const roleCode = selectedRole.value
-  const countryCodes = selectedCountries.value.map((country) =>
-    country.code.toUpperCase(),
-  )
-
-  const nextQuery = {
-    ...route.query,
-    role: roleCode,
-    provider: isPartner.value ? "true" : undefined,
-    scoss: isSCOSS.value ? "true" : undefined,
-    posi: isPOSI.value ? "true" : undefined,
-    barcelona: isBarcelona.value ? "true" : undefined,
-    page: undefined,
-    countries: countryCodes.length > 0 ? countryCodes.join(",") : undefined,
-  }
-
-  void router.replace({ query: nextQuery, hash: route.hash })
-}
-
-function onPageChange(event: { page?: number }) {
-  currentPage.value = (event.page ?? 0) + 1
-}
-
-const filteredEntities = computed(() => {
-  const selectedCountryCodes = selectedCountries.value.map((country) =>
-    country.code.toUpperCase(),
-  )
-  return allEntities.value
-    .filter((entity) => {
-      if (isPartner.value && !entity.is_partner) {
-        return false
-      }
-      if (
-        selectedRole.value == "recipient" &&
-        isSCOSS.value &&
-        !entity.is_scoss
-      ) {
-        return false
-      }
-      if (
-        selectedRole.value == "recipient" &&
-        isPOSI.value &&
-        !entity.is_posi
-      ) {
-        return false
-      }
-      if (isBarcelona.value && !entity.is_barcelona) {
-        return false
-      }
-      if (
-        (selectedRole.value == "emitter" && entity.is_recipient) ||
-        (selectedRole.value == "recipient" && !entity.is_recipient)
-      ) {
-        return false
-      }
-      if (
-        selectedRole.value == "emitter" &&
-        selectedCountries.value.length > 0
-      ) {
-        if (
-          !entity.country ||
-          !selectedCountryCodes.includes(entity.country.toUpperCase())
-        ) {
-          return false
-        }
-      }
-      return true
-    })
-    .sort((a, b) => {
-      // Sort by is_partner, has logo, and name
-      const scoreA = (a.is_partner ? 3 : 0) + (a.logo ? 2 : 0)
-      const scoreB = (b.is_partner ? 3 : 0) + (b.logo ? 2 : 0)
-      return scoreB - scoreA + a.name.localeCompare(b.name)
-    })
 })
+
+const countryOptions = computed(() => {
+  const codes = new Set(
+    (data.value?.supporters ?? [])
+      .map((e) => e.country?.toUpperCase())
+      .filter((c): c is string => !!c),
+  )
+  return [...codes]
+    .map((code) => ({
+      code,
+      name: countries.value[code]?.name ?? code,
+      count: facets.value.countries[code] ?? 0,
+    }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+})
+
+/** The filters set in the folded panel, on small screens. */
+const activeFacetCount = computed(() => {
+  const f = filters.value
+  const labels = [f.provider, f.barcelona]
+  if (!isSupporters.value) {
+    labels.push(f.scoss, f.posi)
+  }
+  return (
+    labels.filter(Boolean).length +
+    (isSupporters.value ? f.countries.length + f.types.length : 0)
+  )
+})
+
+const hasFilters = computed(
+  () => !!filters.value.search || activeFacetCount.value > 0,
+)
+
+function clearFilters() {
+  setFilters({ ...NO_FILTERS, view: filters.value.view })
+}
+
+function onPageChange() {
+  window.scrollTo({ top: 0, behavior: "smooth" })
+}
+
+const format = (n: number) => n.toLocaleString("en-US")
 </script>
 
 <template>
-  <div class="container wide">
-    <div class="container title-container">
+  <div class="container wide explore">
+    <header class="explore-header">
       <h1 class="title">
-        Explore the funding network of<br />open science infrastructure
+        Explore the funding network of open science infrastructure
       </h1>
-    </div>
-    <div class="container select-container">
-      <SelectButton
-        v-model="selectedRole"
-        :options="roleOptions"
-        optionLabel="name"
-        optionValue="code"
-      />
-    </div>
-    <Divider class="divider" />
-    <div class="container filter-container">
-      <div class="filter-subcontainer">
-        <p class="filter-title">Filter</p>
-        <div class="filter-group">
-          <ToggleButton v-model="isPartner">
-            <TsosiIconAtom />
-            <span class="p-togglebutton-label" data-pc-section="label"
-              >TSOSI data provider</span
-            >
-            <font-awesome-icon
-              :icon="['fas', 'circle-question']"
-              v-tooltip="{
-                value:
-                  'Those who have shared data with TSOSI (see <a href=\'/pages/faq#data-provider\'>the FAQ</a>)',
-                escape: false,
-                autoHide: false,
-              }"
-            />
-          </ToggleButton>
-          <ToggleButton v-if="selectedRole == 'recipient'" v-model="isSCOSS">
-            <img src="@/assets/img/scoss_icon.png" />
-            <span class="p-togglebutton-label" data-pc-section="label"
-              >SCOSS selected</span
-            >
-            <font-awesome-icon
-              :icon="['fas', 'circle-question']"
-              v-tooltip="{
-                value:
-                  'infrastructures that have been selected by <a target=\'_blank\' href=\'https://scoss.org/\'>SCOSS</a>',
-                escape: false,
-                autoHide: false,
-              }"
-            />
-          </ToggleButton>
-          <ToggleButton v-if="selectedRole == 'recipient'" v-model="isPOSI">
-            <img src="@/assets/img/posi_icon.ico" />
-            <span class="p-togglebutton-label" data-pc-section="label"
-              >POSI adopter</span
-            >
-            <font-awesome-icon
-              :icon="['fas', 'circle-question']"
-              v-tooltip="{
-                value:
-                  'Infrastructures that have adopted the <a target=\'_blank\' href=\'https://openscholarlyinfrastructure.org/\'>POSI principles</a>',
-                escape: false,
-                autoHide: false,
-              }"
-            />
-          </ToggleButton>
-          <ToggleButton v-model="isBarcelona">
-            <img src="@/assets/img/barcelona_icon.jpg" />
-            <span class="p-togglebutton-label" data-pc-section="label"
-              >Barcelona Declaration
-              {{
-                selectedRole == "recipient" ? "supporter" : "signatory"
-              }}</span
-            >
-            <font-awesome-icon
-              :icon="['fas', 'circle-question']"
-              v-tooltip="{
-                value:
-                  (selectedRole == 'recipient' ? 'Supporters' : 'Signatories') +
-                  ' of the <a target=\'_blank\' href=\'https://barcelona-declaration.org/\'>Barcelona Declaration</a>',
-                escape: false,
-                autoHide: false,
-              }"
-            />
-          </ToggleButton>
-          <MultiSelect
-            v-if="selectedRole == 'emitter'"
-            v-model="selectedCountries"
-            :options="countryOptions"
-            optionLabel="name"
-            placeholder="Select countries"
-            display="chip"
-            filter
-            :showToggleAll="false"
+      <p
+        v-if="data"
+        class="view-sentence"
+        role="tablist"
+        aria-label="What to explore"
+      >
+        <button
+          type="button"
+          role="tab"
+          class="view-link"
+          :class="{ active: !isSupporters }"
+          :aria-selected="!isSupporters"
+          @click="setView('infrastructures')"
+        >
+          {{ format(totals.infrastructures) }} infrastructures
+        </button>
+        supported by
+        <button
+          type="button"
+          role="tab"
+          class="view-link"
+          :class="{ active: isSupporters }"
+          :aria-selected="isSupporters"
+          @click="setView('supporters')"
+        >
+          {{ format(totals.supporters) }} organizations
+        </button>
+        in {{ format(totals.countries) }} countries
+      </p>
+    </header>
+
+    <div v-if="loading" class="loading"><LoaderAtom /></div>
+    <p v-else-if="failed" class="empty">
+      The data could not be loaded. Please try again later.
+    </p>
+
+    <section v-else class="explore-layout" role="tabpanel">
+      <aside class="facets" aria-label="Filters">
+        <IconField>
+          <InputIcon
+            ><font-awesome-icon :icon="['fas', 'magnifying-glass']"
+          /></InputIcon>
+          <InputText
+            v-model="searchInput"
+            :placeholder="
+              isSupporters ? 'Search a supporter' : 'Search an infrastructure'
+            "
+            :aria-label="
+              isSupporters ? 'Search a supporter' : 'Search an infrastructure'
+            "
+            class="search"
+          />
+        </IconField>
+
+        <button
+          type="button"
+          class="facets-toggle"
+          :aria-expanded="facetsOpen"
+          @click="facetsOpen = !facetsOpen"
+        >
+          <font-awesome-icon :icon="['fas', 'filter']" />
+          Filters<template v-if="activeFacetCount > 0">
+            ({{ activeFacetCount }})</template
+          >
+          <font-awesome-icon
+            :icon="['fas', facetsOpen ? 'chevron-up' : 'chevron-down']"
+          />
+        </button>
+
+        <div class="facet-body" :class="{ open: facetsOpen }">
+          <template v-if="isSupporters">
+            <div class="facet">
+              <h2 class="facet-title">Country</h2>
+              <MultiSelect
+                v-model="selectedCountries"
+                :options="countryOptions"
+                optionLabel="name"
+                optionValue="code"
+                placeholder="Any country"
+                display="chip"
+                filter
+                :showToggleAll="false"
+                class="facet-select"
+              >
+                <template #option="{ option }">
+                  <span class="option">
+                    <img :src="getCountryIcon(option.code)" alt="" />
+                    {{ option.name }}
+                    <span class="facet-count">{{ option.count }}</span>
+                  </span>
+                </template>
+              </MultiSelect>
+            </div>
+
+            <div class="facet">
+              <h2 class="facet-title">Type</h2>
+              <label
+                v-for="type in SUPPORTER_TYPES"
+                :key="type.code"
+                class="check"
+                :class="{ disabled: facets.types[type.code] == 0 }"
+              >
+                <Checkbox v-model="types" :value="type.code" />
+                {{ type.label }}
+                <span class="facet-count">{{
+                  format(facets.types[type.code])
+                }}</span>
+              </label>
+            </div>
+          </template>
+
+          <div class="facet">
+            <h2 class="facet-title">Labels</h2>
+            <label class="check">
+              <Checkbox v-model="provider" binary />
+              <TsosiIconAtom /> TSOSI data provider
+            </label>
+            <template v-if="!isSupporters">
+              <label class="check">
+                <Checkbox v-model="scoss" binary />
+                <img src="@/assets/img/scoss_icon.png" alt="" />
+                SCOSS selected
+              </label>
+              <label class="check">
+                <Checkbox v-model="posi" binary />
+                <img src="@/assets/img/posi_icon.ico" alt="" />
+                POSI adopter
+              </label>
+            </template>
+            <label class="check">
+              <Checkbox v-model="barcelona" binary />
+              <img src="@/assets/img/barcelona_icon.jpg" alt="" />
+              Barcelona Declaration
+            </label>
+          </div>
+
+          <button
+            v-if="hasFilters"
+            class="clear"
+            type="button"
+            @click="clearFilters"
+          >
+            <font-awesome-icon :icon="['fas', 'xmark']" /> Clear filters
+          </button>
+        </div>
+      </aside>
+
+      <div class="results">
+        <div class="card-grid">
+          <ExploreCard
+            v-for="entity in isSupporters
+              ? supporters.slice(first, first + PAGE_SIZE)
+              : infrastructures"
+            :key="entity.id"
+            :entity="entity"
           />
         </div>
-      </div>
-      <!-- <div class="filter-subcontainer">
-      <p class="filter-title">Sort</p>
-      <Select
-        v-model="selectedSort"
-        :options="sortOptions"
-        optionLabel="name"
-        optionValue="code"
-      />
-    </div> -->
-      <div class="counter-container">
-        <p class="filter-title">
-          Showing {{ filteredEntities.length }}
-          {{ selectedRole == "emitter" ? "institutions" : "infrastructures" }}
+
+        <p v-if="results.length == 0" class="empty">
+          No {{ isSupporters ? "supporter" : "infrastructure" }} matches these
+          filters.
         </p>
+        <Paginator
+          v-if="isSupporters && supporters.length > PAGE_SIZE"
+          v-model:first="first"
+          :rows="PAGE_SIZE"
+          :totalRecords="supporters.length"
+          class="paginator"
+          @page="onPageChange"
+        />
       </div>
-    </div>
-    <div class="container">
-      <DataView
-        :value="filteredEntities"
-        layout="grid"
-        dataKey="id"
-        paginator
-        :rows="rowsPerPage"
-        :first="(currentPage - 1) * rowsPerPage"
-        @page="onPageChange"
-        class="entity-dataview"
-      >
-        <template #grid="slotProps">
-          <div class="entities-grid">
-            <EntityCard
-              v-for="entity in slotProps.items"
-              :key="entity.id"
-              :entity="entity"
-            />
-          </div>
-        </template>
-      </DataView>
-    </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.title-container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 20px;
-  margin-bottom: 20px;
+.explore {
+  padding-bottom: 60px;
+}
+
+.explore-header {
+  text-align: center;
+  padding-top: 30px;
+  margin-bottom: 36px;
 }
 
 .title {
   text-transform: none;
-  font-size: var(--text-display);
-  text-align: center;
+  font-size: var(--text-2xl);
+  max-width: 800px;
+  margin: 0 auto 14px;
 }
 
-.select-container {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 20px;
-}
-
-.select-container:deep(.p-togglebutton-label) {
+/* The two views, as links in the sentence */
+.view-sentence {
+  margin: 0;
   font-size: var(--text-lg);
-  font-weight: bold;
+  line-height: 1.8;
+  color: var(--p-neutral-600);
 }
 
-@media screen and (max-width: 700px) {
-  .select-container:deep(.p-togglebutton-label) {
-    font-size: var(--text-base);
-    font-weight: bold;
-  }
+.view-link {
+  padding: 0 2px;
+  border: none;
+  border-bottom: 3px solid var(--p-neutral-200);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--p-neutral-500);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
 }
 
-.divider {
-  margin-block: 15px;
-  width: auto;
+.view-link:hover {
+  color: var(--p-primary-800);
+  border-bottom-color: var(--p-primary-300);
 }
 
-.filter-container {
+.view-link.active {
+  color: var(--p-primary-800);
+  border-bottom-color: var(--color-target);
+}
+
+.loading {
+  position: relative;
+  min-height: 200px;
+}
+
+.empty {
+  text-align: center;
+  color: var(--p-neutral-600);
+  padding: 40px 0;
+}
+
+.explore-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+/* Filters */
+.facets {
+  position: sticky;
+  top: 20px;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 40px;
+  flex-direction: column;
+  gap: 22px;
 }
 
-@media screen and (max-width: 700px) {
-  .filter-container {
-    flex-direction: column;
+.facets-toggle {
+  display: none;
+}
+
+.facet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.search,
+.facet-select {
+  width: 100%;
+}
+
+.facet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.facet-title {
+  margin: 0;
+  font-family: Mount;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--p-primary-800);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.check.disabled {
+  color: var(--p-neutral-400);
+}
+
+.check img,
+.check :deep(.tsosi-icon) {
+  height: 1.1em;
+  width: 1.1em;
+}
+
+.facet-count {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--p-neutral-500);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.option img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.clear {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--p-primary-700);
+  cursor: pointer;
+}
+
+.clear:hover {
+  text-decoration: underline;
+}
+
+/* Results */
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 16px;
+}
+
+.paginator {
+  margin-top: 24px;
+}
+
+@media screen and (max-width: 900px) {
+  .explore-layout {
+    grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
-}
 
-.filter-subcontainer {
-  display: flex;
-  flex-direction: row;
-  justify-content: start;
-  align-items: center;
-}
-
-.filter-group {
-  display: flex;
-  flex-direction: row;
-  justify-content: start;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.filter-title {
-  display: inline;
-  font-family: Mount;
-  font-size: var(--text-base);
-  color: var(--p-primary-800);
-  vertical-align: middle;
-  font-weight: 700;
-  margin: auto;
-  margin-right: 20px;
-}
-
-.p-multiselect {
-  width: 170px;
-}
-
-.p-togglebutton {
-  height: 40px;
-}
-
-.p-togglebutton img {
-  height: 1.2em;
-  width: 1.2em;
-}
-
-.hidden {
-  opacity: 0%;
-}
-
-.counter-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.entity-dataview {
-  width: 100%;
-}
-
-.entities-grid {
-  --card-min-width: 200px;
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--card-min-width), 1fr));
-  gap: 20px;
-  margin-bottom: 20px;
-}
-
-.entities-grid > .container {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-}
-
-@media screen and (max-width: 700px) {
-  .entities-grid {
-    --card-min-width: 140px;
+  .facets {
+    position: static;
     gap: 12px;
+  }
+
+  .facets-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    padding: 8px 14px;
+    border: 1px solid var(--p-neutral-300);
+    border-radius: 6px;
+    background: none;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--p-primary-800);
+    cursor: pointer;
+  }
+
+  .facet-body:not(.open) {
+    display: none;
+  }
+
+  .facet-body.open {
+    padding: 8px 0 12px;
   }
 }
 
-.icon-right:deep(.p-togglebutton-content) {
-  flex-direction: row-reverse;
+@media screen and (max-width: 700px) {
+  .view-sentence {
+    font-size: var(--text-md);
+  }
+
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
 }
 </style>

@@ -100,8 +100,7 @@ watch(
             <li>
               <b>The ones that are already in TSOSI</b> are welcome. You can
               find them on the
-              <RouterLink to="/explore?role=recipient">explore page</RouterLink
-              >.
+              <RouterLink to="/explore">explore page</RouterLink>.
             </li>
             <li>
               <b>TSOSI extends its scope continuously.</b> To be included, a new
