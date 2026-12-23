@@ -168,3 +168,23 @@ describe("EntityMeta", () => {
     expect(requests.at(-1)!.body).not.toHaveProperty("infrastructure")
   })
 })
+
+describe("EntityMeta data provider badge", () => {
+  it("describes a non-provider's badge for screen readers", async () => {
+    await logIn(null)
+    await mountMeta({ entity: { ...ORG, is_partner: false } })
+    const badge = wrapper!.find("a.not-provider-button")
+    expect(badge.attributes("href")).toContain("/new-provider")
+    const info = document.getElementById(badge.attributes("aria-describedby")!)
+    expect(info!.textContent).toContain(
+      "is not yet a TSOSI data provider, the data below might not cover",
+    )
+  })
+
+  it("has no such badge for a data provider", async () => {
+    await logIn(null)
+    await mountMeta({ entity: { ...ORG, is_partner: true } })
+    expect(wrapper!.find(".not-provider-button").exists()).toBe(false)
+    expect(document.getElementById("not-provider-info")).toBeNull()
+  })
+})

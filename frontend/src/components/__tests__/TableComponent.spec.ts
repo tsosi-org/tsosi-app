@@ -103,6 +103,37 @@ describe("TableComponent", () => {
     ])
   })
 
+  it("shows its export menu next to the `header` slot", async () => {
+    const mounted = await mountComponent(
+      defineComponent({
+        setup: () => () =>
+          h(
+            Table as Component,
+            { id: "test", columns, rowUniqueId: "id", data: ROWS },
+            { header: () => h("p", { class: "intro" }, "About the data") },
+          ),
+      }),
+    )
+    wrapper = mounted.wrapper as VueWrapper
+    await flushPromises()
+    const header = root().querySelector(".table-header")!
+    expect(header.querySelector(".intro")!.textContent).toBe("About the data")
+    expect(findButton(header, "Export data")).toBeDefined()
+    expect(findButton(root().querySelector("thead")!, "Export data")).toBe(
+      undefined,
+    )
+  })
+
+  it("has a paginator only with more than one page", async () => {
+    const rows = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `r${i}`, name: `R${i}` }))
+    await mountTable(() => ({ data: rows(20) }))
+    expect(root().querySelector(".p-paginator")).toBeNull()
+    wrapper!.unmount()
+    await mountTable(() => ({ data: rows(21) }))
+    expect(root().querySelector(".p-paginator")).not.toBeNull()
+  })
+
   it("has no export menu when the export is disabled", async () => {
     await mountTable(() => ({ data: ROWS, disableExport: true }))
     expect(findButton(root(), "Export data")).toBeUndefined()

@@ -171,7 +171,6 @@ async function logOutAndLeave() {
               <EntityMeta
                 :entity="organization"
                 :editable="editable"
-                profile-only
                 @saved="onProfileSaved"
               />
             </section>

@@ -156,6 +156,9 @@ export interface TableProps {
 }
 const props = defineProps<TableProps>()
 const slots = defineSlots<{
+  // Above the table, e.g. a text about its data: the export menu goes on its
+  // right instead of the header of the last column
+  header?: () => any
   // Buttons of the row, in the last column before `buttons`
   actions?: (props: { data: Record<string, any> }) => any
   // The header of the actions' column
@@ -455,8 +458,16 @@ function download() {
   )
 }
 
-// The menu at the top right of the table, in the header of the last column
+// No paginator on a single page: past 20 rows, it stays to pick the number of
+// rows per page
+const hasPaginator = computed(
+  () => filteredData.value.length > Math.min(rows.value, 20),
+)
+
+// The menu at the top right of the table: in the header of the last column,
+// or next to the `header` slot
 const hasExportMenu = computed(() => !props.disableExport && !props.header)
+const hasColumnExportMenu = computed(() => hasExportMenu.value && !slots.header)
 const exportMenuButton: ButtonProps = {
   id: `table-menu-button-${props.id}`,
   type: "action",
@@ -667,7 +678,7 @@ function isColumnFiltered(column: TableColumnProps): boolean {
     :value="filteredData"
     :frozenValue="props.frozenData?.length ? props.frozenData : undefined"
     ref="data-table"
-    :paginator="props.data.length > 20 ? true : undefined"
+    :paginator="hasPaginator ? true : undefined"
     v-model:first="first"
     v-model:rows="rows"
     :rowsPerPageOptions="[10, 20, 50, 100]"
@@ -681,7 +692,10 @@ function isColumnFiltered(column: TableColumnProps): boolean {
     @page="onPageChange"
     :dt="{ row: { color: 'var(--color-text)' } }"
     :pt="{
-      header: { style: props.header ? undefined : 'display: none' },
+      header: {
+        style: props.header || slots.header ? undefined : 'display: none',
+        class: { 'slot-header': !props.header && slots.header },
+      },
       footer: { style: hasAppliedFilters ? undefined : 'display: none' },
     }"
     v-model:filters="filters"
@@ -715,6 +729,16 @@ function isColumnFiltered(column: TableColumnProps): boolean {
               @click="download"
             />
           </template>
+        </div>
+      </div>
+      <div v-else-if="slots.header" class="table-header">
+        <div class="table-header__slot"><slot name="header" /></div>
+        <div v-if="hasExportMenu" class="table-header__actions">
+          <MenuButtonAtom
+            :id="`table-menu-${props.id}`"
+            :button="exportMenuButton"
+            :items="exportMenuItems"
+          />
         </div>
       </div>
     </template>
@@ -942,7 +966,7 @@ function isColumnFiltered(column: TableColumnProps): boolean {
     </Column>
 
     <Column
-      v-if="props.buttons || slots.actions || hasExportMenu"
+      v-if="props.buttons || slots.actions || hasColumnExportMenu"
       :style="
         props.fixedLayout?.actionsWidth
           ? `width: ${props.fixedLayout.actionsWidth}`
@@ -953,7 +977,7 @@ function isColumnFiltered(column: TableColumnProps): boolean {
         <div class="row-buttons header-buttons">
           <slot name="actionsHeader" />
           <MenuButtonAtom
-            v-if="hasExportMenu"
+            v-if="hasColumnExportMenu"
             :id="`table-menu-${props.id}`"
             :button="exportMenuButton"
             :items="exportMenuItems"
@@ -1027,6 +1051,25 @@ function isColumnFiltered(column: TableColumnProps): boolean {
 .table-header__actions {
   display: flex;
   gap: 0.5em;
+}
+
+.tsosi-table :deep(.p-datatable-header.slot-header) {
+  padding: 0 0 1em;
+  border: none;
+  background: none;
+
+  & .table-header {
+    align-items: center;
+  }
+}
+
+.table-header__slot {
+  flex: 1;
+  min-width: 0;
+
+  & > :deep(:last-child) {
+    margin-bottom: 0;
+  }
 }
 
 .table-filter.active {

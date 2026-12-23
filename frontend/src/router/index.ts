@@ -29,6 +29,7 @@ const router = createRouter({
       path: "/entities/:id",
       name: "entity",
       component: () => import("@/views/EntityView.vue"),
+      meta: { hashIsTab: true },
     },
     {
       path: "/transfers/:id",
@@ -170,6 +171,10 @@ const router = createRouter({
   scrollBehavior(to, from, savedPosition) {
     // Only the query changed, e.g. a table's sort kept in the URL: stay
     if (from.matched.length && to.path == from.path && to.hash == from.hash) {
+      return false
+    }
+    // A tab picked in the page: stay
+    if (to.meta.hashIsTab && to.path == from.path) {
       return false
     }
     if (to.hash === "#contact") {

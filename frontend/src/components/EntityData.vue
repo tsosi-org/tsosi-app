@@ -72,10 +72,14 @@ const skeletonTableProps = {
 
 <template>
   <div v-if="!transfers && displaySkeletonTable" class="transfer-tables">
-    <Table v-bind="skeletonTableProps"></Table>
+    <Table v-bind="skeletonTableProps">
+      <template v-if="$slots.default" #header><slot /></template>
+    </Table>
   </div>
   <div v-if="transfers" class="transfer-tables">
-    <Table v-if="tableProps" v-bind="tableProps"></Table>
+    <Table v-if="tableProps" v-bind="tableProps">
+      <template v-if="$slots.default" #header><slot /></template>
+    </Table>
   </div>
 </template>
 

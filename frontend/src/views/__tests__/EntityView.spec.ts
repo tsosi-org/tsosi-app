@@ -82,4 +82,32 @@ describe("EntityView", () => {
     expect(wrapper!.findComponent(NotFound).exists()).toBe(true)
     expect(wrapper!.findComponent(EntityMeta).exists()).toBe(false)
   })
+
+  it("shows the data tabs of a supporter", async () => {
+    await mountEntityView("/entities/T123456")
+    const tabs = wrapper!.findAll(".p-tablist [role=tab]").map((t) => t.text())
+    expect(tabs).toEqual(["Infrastructures supported", "Charts", "Data"])
+    expect(wrapper!.find(".p-tabpanel-active .tab-intro").text()).toMatch(
+      /^Open science infrastructures financially supported by/,
+    )
+    expect(wrapper!.text()).not.toContain("To consider before reading")
+  })
+
+  it("opens the tab of the URL's hash", async () => {
+    await mountEntityView("/entities/T123456#data")
+    expect(wrapper!.find(".p-tablist [aria-selected=true]").text()).toBe("Data")
+  })
+
+  it("puts the picked tab in the URL's hash, with the query", async () => {
+    const { router } = await mountEntityView("/entities/T123456?page=2")
+    const tabs = wrapper!.findAll(".p-tablist [role=tab]")
+    await tabs.find((t) => t.text() == "Charts")!.trigger("click")
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe(
+      "/entities/T123456?page=2#charts",
+    )
+    expect(wrapper!.find(".p-tablist [aria-selected=true]").text()).toBe(
+      "Charts",
+    )
+  })
 })

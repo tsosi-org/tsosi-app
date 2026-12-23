@@ -7,6 +7,8 @@ declare module "vue-router" {
     title?: string
     // Meta description. Views can override it.
     description?: string
+    // The URL's hash picks a tab of the page instead of an anchor to scroll to
+    hashIsTab?: boolean
   }
 }
 

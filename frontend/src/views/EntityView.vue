@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  nextTick,
   onBeforeMount,
   ref,
   shallowRef,
@@ -20,8 +21,8 @@ import Message from "@/components/atoms/MessageAtom.vue"
 import NotFound from "@/components/atoms/NotFound.vue"
 import EntityData from "@/components/EntityData.vue"
 import EntityMeta from "@/components/EntityMeta.vue"
+import EntityTabIntro from "@/components/EntityTabIntro.vue"
 import EntityViz from "@/components/EntityViz.vue"
-import { devMode } from "@/singletons/devMode"
 import {
   getEntityDetails,
   getEntityPreview,
@@ -64,6 +65,48 @@ const hubLink = computed(() =>
       }
     : undefined,
 )
+
+const entityName = computed(
+  () => entity.value?.short_name || entity.value?.name,
+)
+const showCharts = computed(
+  () => !entity.value?.is_recipient || entity.value.is_partner,
+)
+const tabs = computed(() => {
+  const e = entity.value
+  if (!e) {
+    return []
+  }
+  return [
+    e.is_recipient && "supporters",
+    e.is_emitter && "infrastructures",
+    showCharts.value && "charts",
+    "data",
+  ].filter((tab): tab is string => !!tab)
+})
+const activeTab = computed(() => {
+  const hash = route.hash.slice(1)
+  return tabs.value.includes(hash) ? hash : tabs.value[0]
+})
+
+function selectTab(tab: string | number) {
+  router.replace({ query: route.query, hash: `#${tab}` })
+}
+
+async function scrollToTabs() {
+  if (!tabs.value.includes(route.hash.slice(1))) {
+    return
+  }
+  await nextTick()
+  document.getElementById("entity-data")?.scrollIntoView()
+}
+
+const transferDirection = computed(() => {
+  if (entity.value?.is_recipient && entity.value.is_emitter) {
+    return "received or made by"
+  }
+  return entity.value?.is_recipient ? "received by" : "made by"
+})
 
 const previewMessages: Record<PreviewReason, string> = {
   to_check:
@@ -111,6 +154,7 @@ onBeforeMount(async () => {
     await loadPreview(route.params.id as string)
   }
   loading.value = false
+  scrollToTabs()
   if (checkSession) {
     await loadSession()
   }
@@ -155,38 +199,41 @@ async function onEntityChange() {
         {{ previewMessages[previewReason] }} Only the organization's members and
         the TSOSI team can see it.
       </Message>
-      <EntityMeta
-        :entity="entity as EntityDetails"
-        :hub-link="hubLink"
-        :profile-only="!!previewReason"
-      />
+      <EntityMeta :entity="entity as EntityDetails" :hub-link="hubLink" />
       <template v-if="previewReason"></template>
-      <Tabs lazy value="0" v-else-if="devMode">
+      <Tabs
+        lazy
+        :value="activeTab"
+        @update:value="selectTab"
+        v-else
+        id="entity-data"
+      >
         <TabList class="tab-list">
-          <Tab value="0" as="button">
-            <span class="tab-header" v-if="!entity.is_recipient">
-              <font-awesome-icon class="icon" :icon="['fas', 'house']" />
-              <span>Infrastructures</span>
-            </span>
-            <span class="tab-header" v-else>
-              <font-awesome-icon class="icon" :icon="['fas', 'house']" />
+          <Tab value="supporters" as="button" v-if="entity.is_recipient">
+            <span class="tab-header">
+              <font-awesome-icon
+                class="icon"
+                :icon="['fas', 'building-columns']"
+              />
               <span>Supporters</span>
             </span>
           </Tab>
-          <Tab
-            value="1"
-            as="button"
-            v-if="entity.is_recipient && entity.is_partner"
-          >
+          <Tab value="infrastructures" as="button" v-if="entity.is_emitter">
+            <span class="tab-header">
+              <font-awesome-icon class="icon" :icon="['fas', 'house']" />
+              <span>Infrastructures supported</span>
+            </span>
+          </Tab>
+          <Tab value="charts" as="button" v-if="showCharts">
             <span class="tab-header">
               <font-awesome-icon class="icon" :icon="['fas', 'chart-column']" />
               <span>Charts</span>
             </span>
           </Tab>
-          <Tab value="2" as="button">
+          <Tab value="data" as="button">
             <span class="tab-header">
               <font-awesome-icon class="icon" :icon="['fas', 'list-ul']" />
-              <span>Table</span>
+              <span>Data</span>
             </span>
           </Tab>
           <div v-if="entity.date_data_update" class="data-update-date">
@@ -197,61 +244,56 @@ async function onEntityChange() {
           </div>
         </TabList>
         <TabPanels>
-          <TabPanel value="0">
-            <p v-if="entity.is_recipient" class="subtitle">
-              Institutions that have financially supported
-              {{ entity?.short_name || entity.name }}.
-            </p>
-            <p v-else class="subtitle">
-              Open science infrastructures that have been financially supported
-              by
-              {{ entity?.short_name || entity.name }}.
-            </p>
-            <EntityViz :entity="entity" :transfers="transfers" cards />
+          <TabPanel value="supporters">
+            <EntityTabIntro :entity="entity">
+              Institutions that have financially supported {{ entityName }}
+            </EntityTabIntro>
+            <EntityViz
+              :entity="entity"
+              :transfers="transfers"
+              cards
+              role="recipient"
+            />
           </TabPanel>
-          <TabPanel value="1">
+          <TabPanel value="infrastructures">
+            <EntityTabIntro :entity="entity">
+              Open science infrastructures financially supported by
+              {{ entityName }}
+            </EntityTabIntro>
+            <EntityViz
+              :entity="entity"
+              :transfers="transfers"
+              cards
+              role="emitter"
+            />
+          </TabPanel>
+          <TabPanel value="charts">
+            <EntityTabIntro :entity="entity">
+              Overview of the supports
+              {{ entity.is_recipient ? "received by" : "made by" }}
+              {{ entityName }}
+            </EntityTabIntro>
             <EntityViz :entity="entity" :transfers="transfers" />
           </TabPanel>
-          <TabPanel value="2">
-            <p class="subtitle">
-              Individual transfers
-              {{ entity.is_recipient ? "received" : "sent" }} by
-              {{ entity?.short_name || entity.name }}.
-            </p>
-            <EntityData :entity="entity" :transfers="transfers" />
+          <TabPanel value="data">
+            <EntityData :entity="entity" :transfers="transfers">
+              <EntityTabIntro :entity="entity">
+                Each line is a financial support {{ transferDirection }}
+                {{ entityName }}
+              </EntityTabIntro>
+            </EntityData>
           </TabPanel>
         </TabPanels>
       </Tabs>
-      <Tabs lazy value="0" v-else-if="entity.is_recipient && entity.is_partner">
-        <TabList class="tab-list">
-          <Tab value="0" as="button">
-            <span class="tab-header">
-              <font-awesome-icon class="icon" :icon="['fas', 'list-ul']" />
-              <span>Table</span>
-            </span>
-          </Tab>
-          <Tab value="1" as="button">
-            <span class="tab-header">
-              <font-awesome-icon class="icon" :icon="['fas', 'chart-column']" />
-              <span>Charts</span>
-            </span>
-          </Tab>
-        </TabList>
-        <TabPanels>
-          <TabPanel value="0">
-            <EntityData :entity="entity" :transfers="transfers" />
-          </TabPanel>
-          <TabPanel value="1">
-            <EntityViz :entity="entity" :transfers="transfers" />
-          </TabPanel>
-        </TabPanels>
-      </Tabs>
-      <EntityData v-else :entity="entity" :transfers="transfers" />
     </div>
   </div>
 </template>
 
 <style scoped>
+#entity-data {
+  scroll-margin-top: calc(var(--header-height) + 1rem);
+}
+
 .preview-banner {
   margin-bottom: 1rem;
 }
@@ -268,17 +310,15 @@ async function onEntityChange() {
 .data-update-date {
   display: flex;
   margin-left: auto;
+  padding-left: 1em;
+  white-space: nowrap;
+  font-size: var(--text-sm);
   color: var(--p-tabs-tab-hover-color);
   align-items: center;
 }
 
-.subtitle {
-  position: relative;
-  font-weight: 400;
-  top: -0.8em;
-  font-style: italic;
-  color: var(--p-tabs-tab-hover-color);
-  margin-bottom: 1.5em;
+.tab-intro :deep(a) {
+  text-decoration: underline;
 }
 
 .data-chart-panel {

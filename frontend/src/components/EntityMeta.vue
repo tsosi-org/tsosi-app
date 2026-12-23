@@ -3,7 +3,6 @@ import Button from "primevue/button"
 import Checkbox from "primevue/checkbox"
 import InputNumber from "primevue/inputnumber"
 import InputText from "primevue/inputtext"
-import Panel from "primevue/panel"
 import Select from "primevue/select"
 import Textarea from "primevue/textarea"
 import { computed, onMounted, ref, watch, type Ref } from "vue"
@@ -14,17 +13,12 @@ import Image from "./atoms/ImageAtom.vue"
 import Message from "./atoms/MessageAtom.vue"
 import TsosiIconAtom from "./atoms/TsosiIconAtom.vue"
 
-import { devMode } from "@/singletons/devMode"
 import ChipList, { type ChipConfig } from "@/components/atoms/ChipListAtom.vue"
 import { useEntityEdit } from "@/composables/useEntityEdit"
 import { isDesktop } from "@/composables/useMediaQuery"
 import { session } from "@/singletons/hub-session"
 import { getCountries, type EntityDetails } from "@/singletons/ref-data"
-import {
-  formatDateWithPrecision,
-  getCountryLabel,
-  getEntityTypeLabel,
-} from "@/utils/data-utils"
+import { getCountryLabel, getEntityTypeLabel } from "@/utils/data-utils"
 import { getRorUrl, getWikidataUrl } from "@/utils/url-utils"
 
 const props = defineProps<{
@@ -34,9 +28,6 @@ const props = defineProps<{
   // The organization's Hub, where its profile is edited: a button to it
   // instead of the edit one (the public entity page)
   hubLink?: RouteLocationRaw
-  // Only the profile, without the entity's data below (the Hub's "Public
-  // page" tab): no box about reading the data
-  profileOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -107,14 +98,6 @@ const rorIdentifier = computed(() => {
   }
   return null
 })
-// Pre-fills the new-provider contact form with this organization
-const newProviderUrl = computed(() => ({
-  path: "/new-provider",
-  query: {
-    name: props.entity.name,
-    ror_url: rorIdentifier.value ? getRorUrl(rorIdentifier.value) : undefined,
-  },
-}))
 const wikidataIdentifier = computed(() => {
   const ids = props.entity.identifiers.filter((id) => id.registry == "wikidata")
   if (ids.length > 0) {
@@ -128,15 +111,35 @@ const headerChips: Ref<Array<ChipConfig>> = ref([])
 watch(() => props.entity, loadChips)
 onMounted(() => loadChips())
 
-const hasButtons = computed(() => {
-  return (
-    props.entity.is_partner ||
-    props.entity.is_scoss ||
-    props.entity.infrastructure?.posi_url ||
-    props.entity.is_barcelona ||
-    props.entity.infrastructure?.infra_finder_url
-  )
-})
+// Pre-fills the new-provider contact form with this organization
+const newProviderUrl = computed(() => ({
+  path: "/new-provider",
+  query: {
+    name: props.entity.name,
+    ror_url: rorIdentifier.value ? getRorUrl(rorIdentifier.value) : undefined,
+  },
+}))
+// Its supports may be partial: they come from the other parties' data
+const notProviderText = computed(
+  () =>
+    `${props.entity.short_name || props.entity.name} is not yet a TSOSI data ` +
+    "provider, the data below might not cover all of their support.",
+)
+// The tooltip is HTML, for its link to the FAQ
+const notProviderInfo = computed(() => ({
+  value:
+    `${escapeHtml(notProviderText.value)} See the ` +
+    "<a href='/pages/faq#data-provider'>FAQ</a>, " +
+    "or click to see how to become a data provider.",
+  escape: false,
+  autoHide: false,
+}))
+
+function escapeHtml(text: string): string {
+  const element = document.createElement("span")
+  element.textContent = text
+  return element.innerHTML
+}
 
 function loadChips() {
   headerChips.value = []
@@ -178,18 +181,6 @@ function loadChips() {
       info: "Type of organization, see the <a href='/pages/faq#organization-types'>FAQ</a>",
     })
   }
-}
-
-function isDoaj(): boolean {
-  return props.entity.identifiers.some(
-    (val) => val.registry == "ror" && val.value == "05amyt365",
-  )
-}
-
-function isDoab(): boolean {
-  return props.entity.identifiers.some(
-    (val) => val.registry == "_custom" && val.value == "doab_oapen",
-  )
 }
 </script>
 
@@ -751,7 +742,30 @@ function isDoab(): boolean {
               </small>
             </div>
           </div>
-          <div v-else-if="hasButtons" class="entity-header__buttons">
+          <div v-else class="entity-header__buttons">
+            <Button
+              v-if="!props.entity.is_partner"
+              label="Not a TSOSI data provider"
+              variant="outlined"
+              as="RouterLink"
+              :to="newProviderUrl"
+              class="not-provider-button"
+              v-tooltip.top="notProviderInfo"
+              aria-describedby="not-provider-info"
+            >
+              <template #icon>
+                <font-awesome-icon :icon="['fas', 'circle-info']" />
+              </template>
+            </Button>
+            <!-- The tooltip's text for screen readers -->
+            <span
+              v-if="!props.entity.is_partner"
+              id="not-provider-info"
+              class="visually-hidden"
+            >
+              {{ notProviderText }} Follow the link to see how to become a data
+              provider.
+            </span>
             <Button
               v-if="props.entity.is_partner"
               label="TSOSI data provider"
@@ -849,49 +863,6 @@ function isDoab(): boolean {
           </div>
         </div>
       </div>
-    </section>
-
-    <section class="data-info" v-if="!devMode && !props.profileOnly">
-      <Panel
-        toggleable
-        class="info-box"
-        :dt="{ border: 'inherit', borderRadius: 'inherit' }"
-      >
-        <template #header>
-          <h2 class="info-box-header">To consider before reading the data</h2>
-        </template>
-        <div class="info-box-content">
-          <ul>
-            <li>Each line of the table below shows a financial contribution</li>
-            <li>
-              TSOSI's data comes from
-              <RouterLink to="/pages/faq#data-provider"
-                >its data providers</RouterLink
-              >
-            </li>
-            <li v-if="!props.entity.is_partner">
-              {{ props.entity.name }} is
-              <strong>not yet a TSOSI data provider</strong>, the data below
-              might not cover all of their support.
-              <RouterLink :to="newProviderUrl"
-                >See how to become a data provider</RouterLink
-              >
-            </li>
-            <li v-if="isDoaj() || isDoab()">
-              DOAJ and DOAB data only start from 2021:
-              <RouterLink to="/pages/faq#doaj-or-doab-page-missing-institution"
-                >see the FAQ</RouterLink
-              >
-            </li>
-            <li v-if="props.entity.date_data_update">
-              Last data update:
-              {{
-                formatDateWithPrecision(props.entity.date_data_update, "day")
-              }}
-            </li>
-          </ul>
-        </div>
-      </Panel>
     </section>
   </div>
 </template>
@@ -1233,6 +1204,12 @@ div.p-button:hover {
 .entity-header__buttons a.p-button:hover {
   border-color: var(--card-border-color-hover);
   background-color: white;
+}
+
+/* Not a data provider: a link, set apart from the badges */
+.entity-header__buttons .p-button.not-provider-button {
+  border-style: dashed;
+  color: var(--p-neutral-600);
 }
 
 .entity-header__title {

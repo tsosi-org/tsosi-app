@@ -20,6 +20,7 @@ const props = defineProps<{
   entity: EntityDetails
   transfers: Transfer[] | null
   cards?: boolean
+  role?: "emitter" | "recipient"
 }>()
 
 const loading = ref(true)
@@ -33,6 +34,23 @@ const safeEntities = computed(() => {
   )
 })
 const safeTransfers = computed(() => props.transfers || [])
+
+const cardsRole = computed(
+  () => props.role ?? (props.entity.is_recipient ? "recipient" : "emitter"),
+)
+const cardsTransfers = computed(() =>
+  safeTransfers.value.filter((t) =>
+    cardsRole.value == "emitter"
+      ? t.emitter_id == props.entity.id
+      : t.recipient_id == props.entity.id,
+  ),
+)
+const cardsEntities = computed(() => {
+  const cardsEntities = getEntitiesFromTransfers(cardsTransfers.value)
+  return cardsRole.value == "emitter"
+    ? cardsEntities.recipients
+    : cardsEntities.emitters
+})
 
 // Whether to display the histogram
 const noHistogramIds =
@@ -71,14 +89,10 @@ watch(
   <div v-else class="data-chart-panel">
     <EntityCards
       v-if="cards"
-      role="emitter"
+      :role="cardsRole"
       :entity="props.entity"
-      :entities="
-        props.entity.is_recipient
-          ? safeEntities.emitters
-          : safeEntities.recipients
-      "
-      :transfers="safeTransfers"
+      :entities="cardsEntities"
+      :transfers="cardsTransfers"
       class="entity-chart"
     />
     <EntityTreemapInstitution

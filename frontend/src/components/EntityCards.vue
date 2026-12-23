@@ -5,6 +5,7 @@ import { computed, onMounted, ref, type Ref } from "vue"
 import Loader from "@/components/atoms/LoaderAtom.vue"
 import EntityCard from "@/components/EntityCard.vue"
 import { type Entity, type Transfer } from "@/singletons/ref-data"
+import { getRorUrl } from "@/utils/url-utils"
 
 const props = defineProps<{
   role: "emitter" | "recipient"
@@ -13,6 +14,31 @@ const props = defineProps<{
   transfers: Transfer[] | null
   disableExport?: boolean
 }>()
+
+const invite = computed(() => {
+  if (props.entity.is_partner) {
+    return null
+  }
+  if (props.role == "recipient") {
+    return {
+      title: "Your organization supports this infrastructure?",
+      to: { path: "/new-provider" },
+    }
+  }
+  const ror = props.entity.identifiers.find((id) => id.registry == "ror")
+  return {
+    title: "Supporting other infrastructures?",
+    to: {
+      path: "/new-provider",
+      query: {
+        name: props.entity.name,
+        ror_url: ror ? getRorUrl(ror.value) : undefined,
+      },
+    },
+  }
+})
+const rows = computed(() => (invite.value ? 39 : 40))
+
 const amounts: Ref<Record<string, Record<string, number>> | null> = ref(null)
 const loading = ref(true)
 
@@ -74,8 +100,8 @@ const sortedEntities = computed(() =>
         :value="sortedEntities"
         layout="grid"
         dataKey="id"
-        paginator
-        :rows="40"
+        :paginator="sortedEntities.length > rows"
+        :rows="rows"
         class="entity-dataview"
       >
         <template #grid="slotProps">
@@ -85,6 +111,19 @@ const sortedEntities = computed(() =>
               :key="entity.id"
               :entity="entity"
             />
+            <RouterLink v-if="invite" :to="invite.to" class="invite-card">
+              <span class="invite-title">{{ invite.title }}</span>
+              <span class="invite-action">Make it visible!</span>
+            </RouterLink>
+          </div>
+        </template>
+        <!-- No card: the invitation alone -->
+        <template #empty>
+          <div class="entities-grid">
+            <RouterLink v-if="invite" :to="invite.to" class="invite-card">
+              <span class="invite-title">{{ invite.title }}</span>
+              <span class="invite-action">Make it visible!</span>
+            </RouterLink>
           </div>
         </template>
       </DataView>
@@ -97,14 +136,73 @@ const sortedEntities = computed(() =>
   width: 100%;
 }
 
+/* Small cards from the left, as on the Explore page */
 .entities-grid {
+  --card-min-width: 150px;
   width: 100%;
-  height: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-min-width), 1fr));
+  gap: 12px;
   margin-bottom: 20px;
+}
+
+.entities-grid > .container {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.invite-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 1.5rem 1rem;
+  line-height: 1.3;
+  border: 1px dashed var(--p-neutral-400);
+  border-radius: var(--card-radius);
+  text-align: center;
+  text-decoration: none;
+  color: var(--p-neutral-600);
+  transition: border-color 0.2s ease;
+}
+
+.invite-card:hover {
+  border-color: var(--card-border-color-hover);
+}
+
+.invite-title {
+  font-size: var(--text-sm);
+}
+
+.invite-action {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--p-primary-color);
+}
+
+@media screen and (max-width: 700px) {
+  .entities-grid {
+    --card-min-width: 110px;
+    gap: 8px;
+  }
+
+  .invite-card {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .invite-title {
+    display: none;
+  }
+
+  .invite-action {
+    font-size: var(--text-xs);
+  }
 }
 .chart-wrapper {
   min-width: 300px;
